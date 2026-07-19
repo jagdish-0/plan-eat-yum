@@ -7,11 +7,43 @@ import FormInput from "../ui/FormInput";
 import { useToast } from "../../context/ToastContext";
 import { useFormValidation } from "../../hooks/useFormValidation";
 import { IoPerson, IoLockClosed } from "react-icons/io5";
+import { createPortal } from "react-dom";
+import { useAuth } from "../../context/AuthContext";
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:5000";
 
 const LoginScreen = ({ onClose, onSwitchToSignup, onLoginSuccess }) => {
   const { addToast } = useToast();
+  const { login } = useAuth();
   const [isLoading, setIsLoading] = React.useState(false);
   const [showPassword, setShowPassword] = React.useState(false);
+  const [isMounted, setIsMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsMounted(true);
+    return () => setIsMounted(false);
+  }, []);
+
+  React.useEffect(() => {
+    if (typeof document === "undefined") return;
+
+    const onEscape = (event) => {
+      if (event.key === "Escape") {
+        onClose?.();
+      }
+    };
+
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onEscape);
+
+    return () => {
+      document.body.style.overflow = "unset";
+      document.removeEventListener("keydown", onEscape);
+    };
+  }, [onClose]);
 
   const validationSchema = {
     username: [{ name: "required" }, { name: "username" }],
@@ -31,7 +63,7 @@ const LoginScreen = ({ onClose, onSwitchToSignup, onLoginSuccess }) => {
       username: "",
       password: "",
     },
-    validationSchema
+    validationSchema,
   );
 
   const handleLogin = async () => {
@@ -42,12 +74,10 @@ const LoginScreen = ({ onClose, onSwitchToSignup, onLoginSuccess }) => {
 
     setIsLoading(true);
     try {
-      const response = await axios.post(
-        "http://localhost:5000/users/login",
-        values
-      );
+      const response = await axios.post(`${API_BASE_URL}/users/login`, values);
 
       if (response && response.data) {
+        login(response.data.user || response.data);
         addToast("Successfully logged in!", "success");
         if (onLoginSuccess) onLoginSuccess(response.data.user || response.data);
         if (onClose) onClose();
@@ -62,12 +92,17 @@ const LoginScreen = ({ onClose, onSwitchToSignup, onLoginSuccess }) => {
     }
   };
 
-  return (
+  if (!isMounted || typeof document === "undefined") {
+    return null;
+  }
+
+  return createPortal(
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50"
+      className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-[11000]"
+      onClick={onClose}
     >
       <motion.div
         initial={{ scale: 0.95, opacity: 0 }}
@@ -75,6 +110,7 @@ const LoginScreen = ({ onClose, onSwitchToSignup, onLoginSuccess }) => {
         exit={{ scale: 0.95, opacity: 0 }}
         transition={{ type: "spring", duration: 0.5 }}
         className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-sm md:max-w-md lg:max-w-lg"
+        onClick={(event) => event.stopPropagation()}
       >
         <div className="flex justify-between items-center mb-6">
           <motion.h2
@@ -185,7 +221,8 @@ const LoginScreen = ({ onClose, onSwitchToSignup, onLoginSuccess }) => {
           </motion.div>
         </div>
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 };
 

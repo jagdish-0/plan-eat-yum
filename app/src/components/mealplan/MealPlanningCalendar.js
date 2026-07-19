@@ -3,13 +3,20 @@ import React, { useState, useEffect } from "react";
 import recipes from "../recipes";
 import { motion } from "framer-motion";
 import Link from "next/link";
-
-const MealPlanningCalendar = () => {
+import {
+  getDateKey,
+  getInitialDailyCalorieGoal,
+  getRecommendedRecipes,
+  getRecipeCalories,
+  getRemainingCaloriesForMealSlot,
+  getTotalCaloriesForDate,
+} from "./calorieUtils";
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedMeals, setSelectedMeals] = useState({});
   const [showRecipeModal, setShowRecipeModal] = useState(false);
   const [selectedDay, setSelectedDay] = useState(null);
   const [selectedMealType, setSelectedMealType] = useState(null);
+  const [dailyCalorieGoal, setDailyCalorieGoal] = useState(null);
 
   // Get start of week (Sunday)
   const getStartOfWeek = (date) => {
@@ -40,8 +47,16 @@ const MealPlanningCalendar = () => {
           console.error("Failed to load meal plan", e);
         }
       }
+
+      setDailyCalorieGoal(getInitialDailyCalorieGoal());
     }
   }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && dailyCalorieGoal !== null) {
+      localStorage.setItem("dailyCalorieGoal", String(dailyCalorieGoal));
+    }
+  }, [dailyCalorieGoal]);
 
   // Save meals to localStorage
   const saveMealPlan = (meals) => {
@@ -52,7 +67,7 @@ const MealPlanningCalendar = () => {
   };
 
   const getMealKey = (date, mealType) => {
-    return `${date.toISOString().split("T")[0]}-${mealType}`;
+    return `${getDateKey(date)}-${mealType}`;
   };
 
   const getMealForDay = (date, mealType) => {
@@ -81,6 +96,14 @@ const MealPlanningCalendar = () => {
 
   const selectRecipe = (recipe) => {
     if (selectedDay && selectedMealType) {
+      if (hasRecentDuplicate(recipe, selectedDay)) {
+        const message =
+          `You already planned "${recipe.name}" for today or yesterday.\n` +
+          "Are you sure you want to add it again to your meal plan?";
+        if (typeof window !== "undefined" && !window.confirm(message)) {
+          return;
+        }
+      }
       setMealForDay(selectedDay, selectedMealType, recipe);
       setShowRecipeModal(false);
       setSelectedDay(null);
@@ -124,6 +147,48 @@ const MealPlanningCalendar = () => {
     return Array.from(ingredients);
   };
 
+  const hasRecentDuplicate = (recipe, targetDate) => {
+    if (!recipe || !targetDate) return false;
+    const targetStr = targetDate.toISOString().split("T")[0];
+    const yesterday = new Date(targetDate);
+    yesterday.setDate(targetDate.getDate() - 1);
+    const yesterdayStr = yesterday.toISOString().split("T")[0];
+
+    return Object.entries(selectedMeals).some(([key, value]) => {
+      if (!value || !value.id) return false;
+      const dateStr = key.split("-").slice(0, 3).join("-");
+      const sameDayOrYesterday =
+        dateStr === targetStr || dateStr === yesterdayStr;
+      return sameDayOrYesterday && value.id === recipe.id;
+    });
+  };
+
+  const getDayCalories = (date) => getTotalCaloriesForDate(selectedMeals, date);
+
+  const selectedSlotRemainingCalories =
+    selectedDay && selectedMealType
+      ? getRemainingCaloriesForMealSlot(
+          selectedMeals,
+          selectedDay,
+          selectedMealType,
+          dailyCalorieGoal,
+        )
+      : null;
+
+  const recommendedRecipes =
+    selectedDay && selectedMealType
+      ? getRecommendedRecipes({
+          recipes,
+          selectedMeals,
+          date: selectedDay,
+          mealType: selectedMealType,
+          dailyCalorieGoal,
+          limit: 4,
+        })
+      : [];
+
+  const recommendedRecipeIds = new Set(recommendedRecipes.map((r) => r.id));
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white py-10">
       <div className="max-w-7xl mx-auto px-4">
@@ -137,14 +202,14 @@ const MealPlanningCalendar = () => {
 
         {/* Week Navigation */}
         <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
             <button
               onClick={() => navigateWeek(-1)}
               className="px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors"
             >
               ← Previous Week
             </button>
-            <div className="text-center">
+            <div className="text-center flex-1">
               <h2 className="text-xl font-bold text-gray-900">
                 {weekStart.toLocaleDateString("en-US", {
                   month: "long",
@@ -157,6 +222,20 @@ const MealPlanningCalendar = () => {
               >
                 Go to Today
               </button>
+              <div className="mt-2">
+                <input
+                  type="date"
+                  value={currentDate.toISOString().split("T")[0]}
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    const next = new Date(e.target.value);
+                    if (!isNaN(next.getTime())) {
+                      setCurrentDate(next);
+                    }
+                  }}
+                  className="text-xs rounded-lg border border-gray-300 px-3 py-1 text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                />
+              </div>
             </div>
             <button
               onClick={() => navigateWeek(1)}
@@ -164,6 +243,43 @@ const MealPlanningCalendar = () => {
             >
               Next Week →
             </button>
+          </div>
+
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
+            <label className="text-sm font-semibold text-gray-700">
+              Daily Calorie Goal
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={800}
+                max={8000}
+                value={dailyCalorieGoal ?? ''}
+                placeholder="e.g. 2000"
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (!raw) {
+                    setDailyCalorieGoal(null);
+                    return;
+                  }
+                  const value = Number(raw);
+                  if (!Number.isFinite(value)) return;
+                  setDailyCalorieGoal(Math.min(8000, value));
+                }}
+                onBlur={() => {
+                  if (
+                    dailyCalorieGoal !== null &&
+                    Number.isFinite(dailyCalorieGoal) &&
+                    dailyCalorieGoal > 0 &&
+                    dailyCalorieGoal < 800
+                  ) {
+                    setDailyCalorieGoal(800);
+                  }
+                }}
+                className="w-28 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
+              />
+              <span className="text-xs text-gray-500">kcal/day</span>
+            </div>
           </div>
 
           {/* Calendar Grid */}
@@ -178,6 +294,31 @@ const MealPlanningCalendar = () => {
                 }`}
               >
                 <div className="text-center mb-3">
+                  {(() => {
+                    const dayCalories = getDayCalories(day);
+                    if (dailyCalorieGoal !== null) {
+                      const isOverGoal = dayCalories > dailyCalorieGoal;
+                      return (
+                        <div
+                          className={`mb-1 rounded-md px-1.5 py-1 text-[10px] font-semibold ${
+                            isOverGoal
+                              ? "bg-red-100 text-red-700"
+                              : "bg-emerald-100 text-emerald-700"
+                          }`}
+                        >
+                          {dayCalories} / {dailyCalorieGoal} kcal
+                        </div>
+                      );
+                    }
+                    if (dayCalories > 0) {
+                      return (
+                        <div className="mb-1 rounded-md px-1.5 py-1 text-[10px] font-semibold bg-blue-100 text-blue-700">
+                          {dayCalories} kcal
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
                   <div className="text-xs text-gray-500 mb-1">
                     {day.toLocaleDateString("en-US", { weekday: "short" })}
                   </div>
@@ -290,6 +431,40 @@ const MealPlanningCalendar = () => {
                 </button>
               </div>
               <div className="overflow-y-auto p-6 flex-1">
+                <div className="mb-5 rounded-xl border border-purple-200 bg-purple-50 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-bold text-purple-900">
+                      Calorie-aware suggestions
+                    </h4>
+                    {dailyCalorieGoal !== null && (
+                      <span className="text-xs font-semibold text-purple-700">
+                        Remaining for {selectedMealType}:{" "}
+                        {selectedSlotRemainingCalories} kcal
+                      </span>
+                    )}
+                  </div>
+                  {dailyCalorieGoal === null ? (
+                    <p className="mt-2 text-xs text-purple-600">
+                      Set a daily calorie goal above to see personalized recipe suggestions.
+                    </p>
+                  ) : recommendedRecipes.length > 0 ? (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {recommendedRecipes.map((recipe) => (
+                        <button
+                          key={recipe.id}
+                          onClick={() => selectRecipe(recipe)}
+                          className="rounded-full border border-purple-300 bg-white px-3 py-1 text-xs font-semibold text-purple-700 hover:bg-purple-100"
+                        >
+                          {recipe.name} ({getRecipeCalories(recipe)} kcal)
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-xs text-purple-700">
+                      Add a calorie value to recipes to get better suggestions.
+                    </p>
+                  )}
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {recipes.map((recipe) => (
                     <motion.div
@@ -307,12 +482,20 @@ const MealPlanningCalendar = () => {
                       <h4 className="font-bold text-gray-900 mb-1">
                         {recipe.name}
                       </h4>
+                      {recommendedRecipeIds.has(recipe.id) && (
+                        <div className="mb-2 inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          Recommended for your goal
+                        </div>
+                      )}
                       <p className="text-sm text-gray-600 line-clamp-2 mb-2">
                         {recipe.instructions}
                       </p>
                       <div className="flex flex-wrap gap-2 text-xs text-gray-500">
                         {recipe.prepTime && <span>⏱️ {recipe.prepTime}</span>}
                         {recipe.servings && <span>👥 {recipe.servings}</span>}
+                        {getRecipeCalories(recipe) > 0 && (
+                          <span>🔥 {getRecipeCalories(recipe)} kcal</span>
+                        )}
                         {recipe.difficulty && (
                           <span>📊 {recipe.difficulty}</span>
                         )}

@@ -12,9 +12,10 @@ export class UserController {
       const user = await this.userService.createUser(
         createUserDto.username,
         createUserDto.password,
+        createUserDto.email,
       );
       return { message: 'User created successfully', user };
-    } catch (error) {
+    } catch (error: any) {
       return { error: error.message };
     }
   }

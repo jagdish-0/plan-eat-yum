@@ -1,14 +1,19 @@
 "use client";
 import React, { useState } from "react";
 import axios from "axios";
-import { motion, AnimatePresence } from "framer-motion";
-import Link from "next/link";
+import { motion } from "framer-motion";
 import Button from "../ui/button";
 import FormInput from "../ui/FormInput";
 import { useToast } from "../../context/ToastContext";
 import { useFormValidation } from "../../hooks/useFormValidation";
 import { useAuth } from "../../context/AuthContext";
 import { IoPerson, IoLockClosed, IoMail } from "react-icons/io5";
+import { createPortal } from "react-dom";
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:5000";
 
 const SignupScreen = ({ onClose, onSwitchToLogin, onLoginSuccess }) => {
   const { addToast } = useToast();
@@ -16,6 +21,30 @@ const SignupScreen = ({ onClose, onSwitchToLogin, onLoginSuccess }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
+
+  React.useEffect(() => {
+    setIsMounted(true);
+    return () => setIsMounted(false);
+  }, []);
+
+  React.useEffect(() => {
+    if (typeof document === "undefined") return;
+
+    const onEscape = (event) => {
+      if (event.key === "Escape") {
+        onClose?.();
+      }
+    };
+
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onEscape);
+
+    return () => {
+      document.body.style.overflow = "unset";
+      document.removeEventListener("keydown", onEscape);
+    };
+  }, [onClose]);
 
   const validationSchema = {
     username: [
@@ -50,7 +79,7 @@ const SignupScreen = ({ onClose, onSwitchToLogin, onLoginSuccess }) => {
       password: "",
       confirmPassword: "",
     },
-    validationSchema
+    validationSchema,
   );
 
   const handleSignup = async () => {
@@ -61,7 +90,7 @@ const SignupScreen = ({ onClose, onSwitchToLogin, onLoginSuccess }) => {
 
     setIsLoading(true);
     try {
-      const response = await axios.post("http://localhost:5000/users/signup", {
+      const response = await axios.post(`${API_BASE_URL}/users/signup`, {
         username: values.username,
         email: values.email,
         password: values.password,
@@ -83,12 +112,17 @@ const SignupScreen = ({ onClose, onSwitchToLogin, onLoginSuccess }) => {
     }
   };
 
-  return (
+  if (!isMounted || typeof document === "undefined") {
+    return null;
+  }
+
+  return createPortal(
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50"
+      className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-[11000]"
+      onClick={onClose}
     >
       <motion.div
         initial={{ scale: 0.95, opacity: 0 }}
@@ -96,6 +130,7 @@ const SignupScreen = ({ onClose, onSwitchToLogin, onLoginSuccess }) => {
         exit={{ scale: 0.95, opacity: 0 }}
         transition={{ type: "spring", duration: 0.5 }}
         className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-sm md:max-w-md lg:max-w-lg"
+        onClick={(event) => event.stopPropagation()}
       >
         <div className="flex justify-between items-center mb-6">
           <motion.h2
@@ -255,7 +290,8 @@ const SignupScreen = ({ onClose, onSwitchToLogin, onLoginSuccess }) => {
           </motion.div>
         </div>
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 };
 

@@ -1,54 +1,138 @@
 "use client";
 import Link from "next/link";
-import React, { useState, useEffect, useContext } from "react";
+import React, {
+  useState,
+  useEffect,
+  useContext,
+  useCallback,
+  useTransition,
+} from "react";
+import dynamic from "next/dynamic";
 import {
   SearchOutlined,
-  MenuOutlined,
-  CloseOutlined,
   UserOutlined,
   CalendarOutlined,
+  MenuOutlined,
+  CloseOutlined,
 } from "@ant-design/icons";
-import LoginScreen from "../Login";
-import SignupScreen from "../Signup";
-import UserProfile from "../UserProfile";
-import recipes from "../recipes";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
 import { UiActions, ThemeContext } from "@/components/theme";
 import { usePathname, useRouter } from "next/navigation";
-import Button from "../ui/button";
 import UserProfileDropdown from "../UserProfile/UserProfileDropdown";
-import MealPlanModal from "../mealplan/MealPlanModal";
+
+const LoginScreen = dynamic(() => import("../Login"), { ssr: false });
+const SignupScreen = dynamic(() => import("../Signup"), { ssr: false });
+const MealPlanModal = dynamic(() => import("../mealplan/MealPlanModal"), {
+  ssr: false,
+});
+
+const navLinks = [
+  { name: "Home", href: "/" },
+  { name: "About", href: "/about" },
+  { name: "Recipe", href: "/recipe" },
+  { name: "Chef", href: "/chef" },
+  { name: "Grocery", href: "/grocery" },
+  { name: "Expense Splitter", href: "/ExpenseSplitter" },
+];
 
 const Header = () => {
   const { ui } = useContext(ThemeContext);
-  const { isAuthenticated, user, loading } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  const [isNavigating, startTransition] = useTransition();
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isSignupModalOpen, setIsSignupModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
+  const [recipesData, setRecipesData] = useState([]);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [isMealPlanModalOpen, setIsMealPlanModalOpen] = useState(false);
-
-  // Define navigation links as an array of objects
-  const navLinks = [
-    { name: "Home", href: "/" },
-    { name: "About", href: "/about" },
-    { name: "Recipe", href: "/recipe" },
-    { name: "Chef", href: "/chef" },
-    { name: "Grocery", href: "/grocery" },
-    { name: "Expense Splitter", href: "/ExpenseSplitter" },
-  ];
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    // Ensure the header element exists before trying to get its clientHeight
     const headerElement = document.getElementById("header");
     if (headerElement) {
       ui.dispatch(UiActions.HeaderSize, headerElement.clientHeight);
     }
-  }, [ui.HeaderActive, ui.Width]);
+  }, [ui.Width]);
+
+  useEffect(() => {
+    const routesToPrefetch = [
+      "/",
+      "/about",
+      "/recipe",
+      "/chef",
+      "/grocery",
+      "/ExpenseSplitter",
+      "/search",
+      "/mealplan",
+    ];
+
+    routesToPrefetch.forEach((route) => {
+      router.prefetch(route);
+    });
+  }, [router]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const warmup = () => {
+      import("../Login");
+      import("../Signup");
+      import("../mealplan/MealPlanModal");
+    };
+
+    if ("requestIdleCallback" in window) {
+      const idleId = window.requestIdleCallback(warmup);
+      return () => window.cancelIdleCallback(idleId);
+    }
+
+    const timeoutId = window.setTimeout(warmup, 1200);
+    return () => window.clearTimeout(timeoutId);
+  }, []);
+
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.body.style.overflow = isMobileMenuOpen ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isMobileMenuOpen]);
+
+  const loadRecipes = useCallback(async () => {
+    if (recipesData.length > 0) {
+      return recipesData;
+    }
+
+    const recipesModule = await import("../recipes");
+    const loadedRecipes = recipesModule.default || [];
+    setRecipesData(loadedRecipes);
+    return loadedRecipes;
+  }, [recipesData]);
+
+  const warmupAuthChunks = useCallback(() => {
+    import("../Login");
+    import("../Signup");
+  }, []);
+
+  const warmupMealPlanChunk = useCallback(() => {
+    import("../mealplan/MealPlanModal");
+  }, []);
+
+  const navigate = useCallback(
+    (href) => {
+      startTransition(() => {
+        router.push(href);
+      });
+    },
+    [router],
+  );
 
   const handleLoginSuccess = () => {
     setIsLoginModalOpen(false);
@@ -70,12 +154,13 @@ const Header = () => {
     setIsLoginModalOpen(true);
   };
 
-  const handleSearchChange = (event) => {
+  const handleSearchChange = async (event) => {
     const query = event.target.value;
     setSearchQuery(query);
-    if (query.length > 0) {
-      const filtered = recipes.filter((recipe) =>
-        recipe.name.toLowerCase().includes(query.toLowerCase())
+    if (query.trim().length > 0) {
+      const sourceRecipes = await loadRecipes();
+      const filtered = sourceRecipes.filter((recipe) =>
+        recipe.name.toLowerCase().includes(query.toLowerCase()),
       );
       setSearchResults(filtered);
     } else {
@@ -85,31 +170,30 @@ const Header = () => {
 
   const handleSearchSubmit = (event) => {
     event.preventDefault();
-    // Redirect to advanced search page with query
     if (searchQuery.trim()) {
-      router.push(`/search?q=${encodeURIComponent(searchQuery)}`);
+      navigate(`/search?q=${encodeURIComponent(searchQuery)}`);
     } else {
-      router.push("/search");
+      navigate("/search");
     }
   };
 
-  const handleSearchClick = () => {
-    // Redirect to advanced search page when search input is clicked
-    router.push("/search");
+  const handleSearchFocus = () => {
+    setIsSearchFocused(true);
+    loadRecipes();
   };
 
   return (
     <header
       id="header"
-      className={`z-50 transition-all duration-300 ${
+      className={`z-40 transition-all duration-300 ${
         ui.Scrolled
-          ? "fixed top-4 left-1/2 -translate-x-1/2 w-[min(100%-1rem,1200px)] rounded-2xl bg-white/90 shadow-lg border border-gray-200 backdrop-blur"
-          : "absolute left-0 top-0 w-full bg-transparent"
+          ? "fixed top-0 md:top-4 left-0 md:left-1/2 md:-translate-x-1/2 w-full md:w-[min(100%-1rem,1200px)] rounded-none md:rounded-2xl bg-white shadow-md md:shadow-lg border-b md:border border-gray-200"
+          : "fixed left-0 top-0 w-full bg-white shadow-sm border-b border-gray-200"
       }`}
     >
       <div
         className={`px-4 py-3 flex items-center justify-between ${
-          ui.Scrolled ? "" : "container mx-auto py-4"
+          ui.Scrolled ? "" : "container mx-auto py-3 md:py-4"
         }`}
       >
         {/* Left section: Logo and Navigation */}
@@ -119,7 +203,7 @@ const Header = () => {
               <img
                 src="/plan-eat-yum.png"
                 alt="PlanEatYum"
-                className="h-20 object-contain relative z-10"
+                className="h-12 md:h-20 object-contain relative z-10"
               />
             </Link>
           </div>
@@ -128,6 +212,7 @@ const Header = () => {
               <Link
                 key={nav.name} // Using name as key, assuming unique names
                 href={nav.href}
+                prefetch
                 className={`text-lg font-medium ${
                   pathname === nav.href
                     ? "text-purple-600"
@@ -140,20 +225,19 @@ const Header = () => {
           </nav>
         </div>
         {/* Right section: Search and Login/User Profile */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 md:gap-4">
           <form
             onSubmit={handleSearchSubmit}
             className="relative flex items-center"
           >
             <input
               type="text"
-              placeholder="Search recipes... (click for advanced search)"
+              placeholder="Search recipes..."
               value={searchQuery}
               onChange={handleSearchChange}
-              onFocus={() => setIsSearchFocused(true)}
+              onFocus={handleSearchFocus}
               onBlur={() => setTimeout(() => setIsSearchFocused(false), 100)}
-              onClick={handleSearchClick}
-              className="px-4 py-2 rounded-full border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all pr-10 w-64 cursor-pointer"
+              className="px-3 md:px-4 py-2 rounded-full border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all pr-10 w-32 sm:w-44 md:w-64 text-sm md:text-base"
             />
             <button
               type="submit"
@@ -172,6 +256,7 @@ const Header = () => {
                   <Link
                     key={`/ingredients/${recipe.id}`}
                     href={`/ingredients/${recipe.id}`}
+                    prefetch
                     className="block px-4 py-2 text-gray-800 hover:bg-gray-100"
                     onClick={() => {
                       setSearchQuery("");
@@ -189,7 +274,9 @@ const Header = () => {
           {/* Meal Plan Button */}
           <button
             onClick={() => setIsMealPlanModalOpen(true)}
-            className="flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 text-white cursor-pointer hover:opacity-90 transition-opacity shadow-md"
+            onMouseEnter={warmupMealPlanChunk}
+            onFocus={warmupMealPlanChunk}
+            className="hidden sm:flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 text-white cursor-pointer hover:opacity-90 transition-opacity shadow-md"
             title="Meal Planning Calendar"
           >
             <CalendarOutlined className="text-lg" />
@@ -202,18 +289,99 @@ const Header = () => {
           ) : isAuthenticated ? (
             <UserProfileDropdown />
           ) : (
-            <div
+            <button
+              type="button"
               onClick={() => setIsLoginModalOpen(true)}
+              onMouseEnter={warmupAuthChunks}
+              onFocus={warmupAuthChunks}
               className="flex items-center justify-center w-10 h-10 rounded-full bg-gray-200 text-gray-700 cursor-pointer hover:bg-gray-300 transition-colors duration-200 shadow-sm"
               title="Login or Register"
             >
               <UserOutlined className="text-xl" />
-            </div>
+            </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(true)}
+            className="md:hidden flex items-center justify-center w-10 h-10 rounded-full border border-gray-300 text-gray-700 bg-white"
+            aria-label="Open menu"
+            title="Open menu"
+          >
+            <MenuOutlined className="text-lg" />
+          </button>
         </div>
       </div>
 
+      {isNavigating && (
+        <div className="h-1 w-full bg-gradient-to-r from-purple-600 to-pink-600 animate-pulse" />
+      )}
+
       <AnimatePresence>
+        {isMobileMenuOpen && (
+          <>
+            <motion.button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-40 bg-black/40 md:hidden"
+              aria-label="Close menu overlay"
+            />
+            <motion.aside
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "tween", duration: 0.22 }}
+              className="fixed right-0 top-0 bottom-0 z-50 w-72 max-w-[85vw] bg-white shadow-2xl border-l border-gray-200 p-5 md:hidden"
+            >
+              <div className="flex items-center justify-between mb-6">
+                <span className="text-lg font-semibold text-gray-800">
+                  Menu
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="w-9 h-9 rounded-full border border-gray-300 text-gray-700"
+                  aria-label="Close menu"
+                >
+                  <CloseOutlined />
+                </button>
+              </div>
+
+              <nav className="flex flex-col gap-2">
+                {navLinks.map((nav) => (
+                  <Link
+                    key={`mobile-${nav.name}`}
+                    href={nav.href}
+                    prefetch
+                    className={`px-3 py-2 rounded-lg text-base font-medium ${
+                      pathname === nav.href
+                        ? "bg-purple-50 text-purple-700"
+                        : "bg-gray-50 text-gray-700 hover:bg-gray-100"
+                    }`}
+                  >
+                    {nav.name}
+                  </Link>
+                ))}
+              </nav>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMealPlanModalOpen(true);
+                  setIsMobileMenuOpen(false);
+                }}
+                className="mt-5 w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 text-white font-medium"
+              >
+                <CalendarOutlined />
+                Meal Planning Calendar
+              </button>
+            </motion.aside>
+          </>
+        )}
+
         {isLoginModalOpen && (
           <LoginScreen
             onClose={closeLoginScreen}

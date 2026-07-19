@@ -2,8 +2,10 @@
   "name": "app",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --turbo",
+    "dev:webpack": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"
@@ -13,7 +15,8 @@
     "antd": "^5.16.4",
     "aos": "^2.3.4",
     "axios": "^1.9.0",
-    "caniuse-lite": "^1.0.30001718",
+    "baseline-browser-mapping": "^2.10.7",
+    "caniuse-lite": "^1.0.30001778",
     "clsx": "^2.1.1",
     "framer-motion": "^12.12.2",
     "install": "^0.13.0",

@@ -33,6 +33,54 @@ const detectRecipeCategory = (ingredients) => {
     : "Vegetarian";
 };
 
+const parseTimeToMinutes = (timeText) => {
+  if (!timeText || typeof timeText !== "string") return 0;
+  const match = timeText.match(/(\d+)/);
+  if (!match) return 0;
+  return parseInt(match[1], 10);
+};
+
+const estimateRecipeCalories = (recipe) => {
+  const combinedText = `${recipe.name || ""} ${(recipe.ingredients || []).join(
+    " ",
+  )} ${recipe.instructions || ""}`.toLowerCase();
+
+  let calories = recipe.category === "Non-Vegetarian" ? 320 : 250;
+
+  const bumpCalories = (keywords, value) => {
+    if (keywords.some((keyword) => combinedText.includes(keyword))) {
+      calories += value;
+    }
+  };
+
+  bumpCalories(["fried", "pakoda", "biryani", "paratha", "puri"], 120);
+  bumpCalories(["rice", "noodle", "potato", "pasta", "bread"], 70);
+  bumpCalories(["paneer", "butter", "ghee", "cream", "coconut milk"], 80);
+  bumpCalories(["chickpea", "lentil", "dal", "beans", "black-eyed"], 40);
+  bumpCalories(["egg", "chicken", "fish", "mutton", "beef"], 60);
+
+  if (combinedText.includes("salad") || combinedText.includes("soup")) {
+    calories -= 70;
+  }
+
+  const cookingMinutes =
+    parseTimeToMinutes(recipe.prepTime) + parseTimeToMinutes(recipe.cookTime);
+  if (cookingMinutes >= 50) {
+    calories += 30;
+  }
+
+  const perServing = Math.round(Math.max(120, Math.min(900, calories)));
+  const servings =
+    typeof recipe.servings === "number" && recipe.servings > 0
+      ? recipe.servings
+      : 4;
+
+  return {
+    perServing,
+    totalCalories: perServing * servings,
+  };
+};
+
 const recipes = [
   {
     id: 1,
@@ -1397,4 +1445,29 @@ const recipes = [
   },
 ];
 
-export default recipes;
+const recipesWithCalories = recipes.map((recipe) => {
+  const servings =
+    typeof recipe.servings === "number" && recipe.servings > 0
+      ? recipe.servings
+      : 4;
+
+  if (typeof recipe.calories === "number") {
+    return {
+      ...recipe,
+      calories: recipe.calories,
+      totalCalories:
+        typeof recipe.totalCalories === "number"
+          ? recipe.totalCalories
+          : recipe.calories * servings,
+    };
+  }
+
+  const estimated = estimateRecipeCalories(recipe);
+  return {
+    ...recipe,
+    calories: estimated.perServing,
+    totalCalories: estimated.totalCalories,
+  };
+});
+
+export default recipesWithCalories;
