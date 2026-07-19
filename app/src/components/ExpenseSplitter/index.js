@@ -7,11 +7,13 @@ export default function ExpenseSplitter() {
   const searchParams = useSearchParams();
   const [totalAmount, setTotalAmount] = useState("");
   const [numberOfPeople, setNumberOfPeople] = useState("");
+  const [peoplePayingNow, setPeoplePayingNow] = useState("");
+  const [splitMode, setSplitMode] = useState("all-now");
   const [result, setResult] = useState(null);
+  const [validationMessage, setValidationMessage] = useState("");
   const [currency, setCurrency] = useState("₹");
   const [isCalculating, setIsCalculating] = useState(false);
   const [groceryTotal, setGroceryTotal] = useState(0);
-  const [recipeCosts, setRecipeCosts] = useState([]);
 
   // Load grocery cart total from localStorage
   useEffect(() => {
@@ -22,7 +24,7 @@ export default function ExpenseSplitter() {
           const cart = JSON.parse(savedCart);
           const total = cart.reduce(
             (sum, item) => sum + item.price * item.quantity,
-            0
+            0,
           );
           setGroceryTotal(total);
         } catch (e) {
@@ -47,13 +49,71 @@ export default function ExpenseSplitter() {
 
   const handleSplit = () => {
     setIsCalculating(true);
+    setValidationMessage("");
     const total = parseFloat(totalAmount);
     const people = parseInt(numberOfPeople);
+    const payersNowRaw = parseInt(peoplePayingNow);
+    const payersNow =
+      splitMode === "all-now"
+        ? people
+        : !isNaN(payersNowRaw)
+          ? payersNowRaw
+          : NaN;
 
-    if (!isNaN(total) && !isNaN(people) && people !== 0) {
+    if (isNaN(total) || total <= 0) {
+      setResult(null);
+      setValidationMessage("Please enter a valid total amount greater than 0.");
+      setIsCalculating(false);
+      return;
+    }
+
+    if (isNaN(people) || people <= 0) {
+      setResult(null);
+      setValidationMessage("Please enter a valid total number of people.");
+      setIsCalculating(false);
+      return;
+    }
+
+    if (splitMode === "paying-now") {
+      if (isNaN(payersNow) || payersNow <= 0) {
+        setResult(null);
+        setValidationMessage("Please enter how many people are paying now.");
+        setIsCalculating(false);
+        return;
+      }
+
+      if (payersNow > people) {
+        setResult(null);
+        setValidationMessage(
+          "People paying now cannot be greater than total people.",
+        );
+        setIsCalculating(false);
+        return;
+      }
+    }
+
+    if (!isNaN(total) && !isNaN(people) && people !== 0 && !isNaN(payersNow)) {
       const amountPerPerson = total / people;
+      const amountPerPayingPerson = total / payersNow;
+      const remainingPeople = Math.max(people - payersNow, 0);
+      const pendingAmount = amountPerPerson * remainingPeople;
+      const advancePerPayingPerson = Math.max(
+        amountPerPayingPerson - amountPerPerson,
+        0,
+      );
+
       setTimeout(() => {
-        setResult(amountPerPerson.toFixed(2));
+        setResult({
+          mode: splitMode,
+          total,
+          people,
+          payersNow,
+          remainingPeople,
+          amountPerPerson,
+          amountPerPayingPerson,
+          pendingAmount,
+          advancePerPayingPerson,
+        });
         setIsCalculating(false);
       }, 800);
     } else {
@@ -207,6 +267,86 @@ export default function ExpenseSplitter() {
                 </div>
               </motion.div>
 
+              {/* Split Mode */}
+              <motion.div
+                whileHover={{ scale: 1.02 }}
+                transition={{ type: "spring", stiffness: 300 }}
+              >
+                <label className="block text-sm font-medium text-gray-700 mb-3">
+                  Split Mode
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setSplitMode("all-now")}
+                    className={`px-4 py-3 rounded-lg border text-sm font-medium transition-colors ${
+                      splitMode === "all-now"
+                        ? "border-purple-500 bg-purple-50 text-purple-700"
+                        : "border-gray-200 text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    Split Among Everyone
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSplitMode("paying-now")}
+                    className={`px-4 py-3 rounded-lg border text-sm font-medium transition-colors ${
+                      splitMode === "paying-now"
+                        ? "border-purple-500 bg-purple-50 text-purple-700"
+                        : "border-gray-200 text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    Only Some Pay Now
+                  </button>
+                </div>
+              </motion.div>
+
+              {/* People Paying Now Input */}
+              <AnimatePresence>
+                {splitMode === "paying-now" && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    whileHover={{ scale: 1.02 }}
+                    transition={{ type: "spring", stiffness: 300 }}
+                  >
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <div className="flex items-center gap-2">
+                        <svg
+                          className="w-5 h-5 text-purple-600"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                          />
+                        </svg>
+                        People Paying Right Now
+                      </div>
+                    </label>
+                    <input
+                      type="number"
+                      value={peoplePayingNow}
+                      onChange={(e) => setPeoplePayingNow(e.target.value)}
+                      className="block w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+                      placeholder="Example: 2"
+                    />
+                    <p className="mt-2 text-xs text-gray-500">
+                      Remaining people can settle their equal share later.
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {validationMessage && (
+                <p className="text-sm text-red-600">{validationMessage}</p>
+              )}
+
               {/* Split Button */}
               <motion.button
                 whileHover={{ scale: 1.02 }}
@@ -270,7 +410,7 @@ export default function ExpenseSplitter() {
                   >
                     <div className="text-center">
                       <p className="text-sm text-gray-600 mb-1">
-                        Amount per Person
+                        Fair Share per Person
                       </p>
                       <motion.p
                         initial={{ scale: 0.5 }}
@@ -279,8 +419,45 @@ export default function ExpenseSplitter() {
                         className="text-3xl font-bold text-gray-900"
                       >
                         {currency}
-                        {result}
+                        {result.amountPerPerson.toFixed(2)}
                       </motion.p>
+
+                      <div className="mt-4 text-left space-y-2 text-sm text-gray-700">
+                        <p>
+                          Paying now:{" "}
+                          <span className="font-semibold">
+                            {result.payersNow}
+                          </span>
+                        </p>
+                        <p>
+                          Remaining:{" "}
+                          <span className="font-semibold">
+                            {result.remainingPeople}
+                          </span>
+                        </p>
+                        <p>
+                          Immediate payment per current payer: {currency}
+                          <span className="font-semibold">
+                            {result.amountPerPayingPerson.toFixed(2)}
+                          </span>
+                        </p>
+                        {result.mode === "paying-now" && (
+                          <>
+                            <p>
+                              Pending amount from remaining people: {currency}
+                              <span className="font-semibold">
+                                {result.pendingAmount.toFixed(2)}
+                              </span>
+                            </p>
+                            <p>
+                              Extra paid now per current payer: {currency}
+                              <span className="font-semibold">
+                                {result.advancePerPayingPerson.toFixed(2)}
+                              </span>
+                            </p>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </motion.div>
                 )}

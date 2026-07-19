@@ -78,6 +78,11 @@ const LikedRecipes = () => {
                 <p className="text-sm text-gray-600 line-clamp-2 mb-4">
                   {recipe.instructions}
                 </p>
+                {recipe.calories && (
+                  <div className="text-xs text-gray-500 mb-3">
+                    🔥 {recipe.calories} kcal per serving
+                  </div>
+                )}
                 <Link
                   href={`/ingredients/${recipe.id}`}
                   className="inline-block px-4 py-2 rounded-full bg-purple-600 text-white text-sm font-semibold hover:bg-purple-700"

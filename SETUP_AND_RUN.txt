@@ -1,0 +1,39 @@
+Plan Eat Yum - Install and Run Guide
+
+What you need to install:
+- Node.js 18 or newer
+- Yarn 1.x or newer
+- Docker Desktop, or a local MongoDB server
+- A web browser
+- Optional: VS Code
+
+Project setup:
+
+1. Frontend app
+- Go to the app folder: `app`
+- Install dependencies with `yarn install`
+- If needed, copy `.env.local.example` to `.env.local`
+- Make sure `NEXT_PUBLIC_API_BASE_URL=http://localhost:5000`
+
+2. Backend API
+- Go to the backend folder: `backend`
+- Install dependencies with `yarn install`
+- If needed, copy `.env.example` to `.env`
+- Make sure these values are set:
+  - `PORT=5000`
+  - `FRONTEND_ORIGIN=http://localhost:3000`
+  - `MONGODB_URI=mongodb://localhost:27018/peydb`
+
+3. Database
+- Start MongoDB with Docker:
+  - `docker compose up -d mongodb`
+- Or start your own MongoDB server on port `27018`
+
+How to run the whole project:
+- Start the backend: `yarn --cwd backend start:dev`
+- Start the frontend: `yarn --cwd app dev`
+
+Notes:
+- Running `yarn dev` from the repository root will not work because the scripts live inside the `app` and `backend` folders.
+- If recipes are not loading, check that MongoDB is running and that the backend is listening on port `5000`.
+- If the frontend still cannot load recipes, confirm that `NEXT_PUBLIC_API_BASE_URL` points to `http://localhost:5000`.

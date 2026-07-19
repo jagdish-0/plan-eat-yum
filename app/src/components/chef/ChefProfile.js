@@ -27,7 +27,7 @@ const ChefProfile = () => {
       // Simulate fetching chef's recipes
       // This assumes recipes have a chefId property
       const relatedRecipes = recipes.filter(
-        (recipe) => recipe.chefId === chefId
+        (recipe) => recipe.chefId === chefId,
       );
       setChefRecipes(relatedRecipes);
       setLoading(false);
@@ -139,6 +139,11 @@ const ChefProfile = () => {
                       <span>{recipe.prepTime || "15 min"}</span>
                       <span>{recipe.difficulty || "Easy"}</span>
                     </div>
+                    {recipe.calories && (
+                      <div className="text-sm text-orange-600 mt-1">
+                        🔥 {recipe.calories} kcal
+                      </div>
+                    )}
                     {recipe.estimatedCost && (
                       <div className="text-sm font-medium text-green-600 mt-1">
                         ₹{recipe.estimatedCost}
@@ -204,7 +209,7 @@ const ChefProfile = () => {
                     className="w-full h-64 object-cover rounded-lg"
                   />
 
-                  <div className="grid grid-cols-2 gap-4 mt-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-4">
                     <div className="text-center p-3 bg-gray-50 rounded-lg">
                       <div className="text-sm text-gray-600">Prep Time</div>
                       <div className="font-semibold">
@@ -227,6 +232,12 @@ const ChefProfile = () => {
                       <div className="text-sm text-gray-600">Difficulty</div>
                       <div className="font-semibold">
                         {selectedRecipe.difficulty || "Easy"}
+                      </div>
+                    </div>
+                    <div className="text-center p-3 bg-gray-50 rounded-lg">
+                      <div className="text-sm text-gray-600">Calories</div>
+                      <div className="font-semibold">
+                        {selectedRecipe.calories || "--"} kcal
                       </div>
                     </div>
                   </div>

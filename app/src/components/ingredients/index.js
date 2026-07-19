@@ -12,7 +12,6 @@ import {
   FaMinusCircle,
 } from "react-icons/fa";
 import Link from "next/link";
-import recipes from "../recipes";
 
 const Ingredients = ({ recipe, initialProducts }) => {
   if (!recipe) {
@@ -39,7 +38,7 @@ const Ingredients = ({ recipe, initialProducts }) => {
         } catch (e) {
           console.error(
             "Failed to parse cart from local storage in Ingredients component",
-            e
+            e,
           );
           setCart([]);
         }
@@ -126,7 +125,7 @@ const Ingredients = ({ recipe, initialProducts }) => {
     }
 
     const existingItemIndex = currentCart.findIndex(
-      (item) => item.id === itemToAddOrUpdate.id
+      (item) => item.id === itemToAddOrUpdate.id,
     );
     const newCart = [...currentCart];
 
@@ -191,7 +190,7 @@ const Ingredients = ({ recipe, initialProducts }) => {
 
     recipe.ingredients.forEach((ingredient) => {
       const matchingProduct = initialProducts.find((product) =>
-        ingredient.toLowerCase().includes(product.name.toLowerCase())
+        ingredient.toLowerCase().includes(product.name.toLowerCase()),
       );
 
       let itemToAddOrUpdate;
@@ -209,7 +208,7 @@ const Ingredients = ({ recipe, initialProducts }) => {
       }
 
       const existingItemIndex = newCart.findIndex(
-        (item) => item.id === itemToAddOrUpdate.id
+        (item) => item.id === itemToAddOrUpdate.id,
       );
 
       if (existingItemIndex > -1) {
@@ -285,13 +284,13 @@ const Ingredients = ({ recipe, initialProducts }) => {
         }
 
         return unit ? `${formatted} ${unit}` : formatted;
-      }
+      },
     );
   };
 
   const originalServings = recipe.servings || 4;
   const scaledIngredients = recipe.ingredients.map((ing) =>
-    scaleIngredient(ing, originalServings, servings)
+    scaleIngredient(ing, originalServings, servings),
   );
 
   const groupedIngredients = scaledIngredients.reduce((acc, ingredient) => {
@@ -353,7 +352,11 @@ const Ingredients = ({ recipe, initialProducts }) => {
               </div>
               <div className="flex items-center gap-2 text-gray-600">
                 <FaUsers className="w-5 h-5" />
-                <span>Serves: {recipe.serves || "4"}</span>
+                <span>Serves: {recipe.servings || recipe.serves || "4"}</span>
+              </div>
+              <div className="flex items-center gap-2 text-gray-600">
+                <span>🔥</span>
+                <span>Calories: {recipe.calories || "--"} kcal</span>
               </div>
             </div>
           </div>
@@ -433,14 +436,14 @@ const Ingredients = ({ recipe, initialProducts }) => {
                         initialProducts.find((product) =>
                           ingredient
                             .toLowerCase()
-                            .includes(product.name.toLowerCase())
+                            .includes(product.name.toLowerCase()),
                         )?.id ||
                         `custom-${ingredient.replace(
                           /\\s+/g,
-                          "-"
+                          "-",
                         )}`.toLowerCase();
                       const itemInCart = cart.find(
-                        (item) => item.id === tempId
+                        (item) => item.id === tempId,
                       );
                       const quantity = itemInCart ? itemInCart.quantity : 0;
 
@@ -502,7 +505,7 @@ const Ingredients = ({ recipe, initialProducts }) => {
                     })}
                   </ul>
                 </div>
-              )
+              ),
             )}
           </div>
           <div className="flex justify-end mt-6">
@@ -531,7 +534,7 @@ const Ingredients = ({ recipe, initialProducts }) => {
                 : "🍖 Non-Vegetarian"}
             </span>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
             <div className="text-center p-3 bg-gray-50 rounded-lg">
               <div className="text-sm text-gray-600">Prep Time</div>
               <div className="font-semibold text-lg">
@@ -554,6 +557,12 @@ const Ingredients = ({ recipe, initialProducts }) => {
               <div className="text-sm text-gray-600">Difficulty</div>
               <div className="font-semibold text-lg">
                 {recipe.difficulty || "Easy"}
+              </div>
+            </div>
+            <div className="text-center p-3 bg-gray-50 rounded-lg">
+              <div className="text-sm text-gray-600">Calories</div>
+              <div className="font-semibold text-lg">
+                {recipe.calories || "--"} kcal
               </div>
             </div>
           </div>
@@ -581,7 +590,12 @@ const Ingredients = ({ recipe, initialProducts }) => {
           </h2>
           <div className="prose max-w-none">
             <ol className="space-y-4">
-              {recipe.steps?.map((step, index) => (
+              {(recipe.steps?.length
+                ? recipe.steps
+                : recipe.instructions
+                  ? recipe.instructions.split(/\r?\n/).filter((s) => s.trim().length > 5)
+                  : []
+              ).map((step, index) => (
                 <li
                   key={index}
                   className="text-gray-700 flex items-start gap-3"

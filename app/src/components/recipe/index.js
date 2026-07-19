@@ -1,153 +1,234 @@
 "use client";
-import React, { useState, useEffect } from "react";
-import recipes from "../recipes";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { FaUtensils } from "react-icons/fa";
 import { motion } from "framer-motion";
-import FancySelect from "@/components/ui/FancySelect";
-import { initialProducts } from "@/app/grocery/page";
 import { RecipeListSkeleton } from "@/components/ui/LoadingSkeleton";
+import { getRecipeCalories } from "../mealplan/calorieUtils";
+import {
+  searchRecipes,
+  getCategories,
+  getRecipesByCategory,
+  getRecipesByArea,
+} from "@/lib/api";
+
+const API_LOAD_SEEDS = [
+  "indian",
+  "a",
+  "e",
+  "i",
+  "o",
+  "u",
+  "chicken",
+  "egg",
+  "rice",
+  "salad",
+  "pasta",
+  "curry",
+];
+
+const mergeUniqueById = (current, incoming) => {
+  const seen = new Set(current.map((r) => String(r.id)));
+  const merged = [...current];
+  for (const recipe of incoming) {
+    const key = String(recipe.id);
+    if (!seen.has(key)) {
+      seen.add(key);
+      merged.push(recipe);
+    }
+  }
+  return merged;
+};
+
+const getInitialRecipeBatch = async () => {
+  const prioritized = await getRecipesByArea("India", 24);
+  if (prioritized.length > 0) return prioritized;
+  return searchRecipes("a");
+};
 
 const Recipe = () => {
+  const [recipes, setRecipes] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("all");
-  const [ingredientQuery, setIngredientQuery] = useState("");
-  const [selectedIngredients, setSelectedIngredients] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
+  const [error, setError] = useState(null);
+  const [apiSeedIndex, setApiSeedIndex] = useState(1);
+  const [hasMoreApiResults, setHasMoreApiResults] = useState(true);
   const [imagesLoaded, setImagesLoaded] = useState(new Set());
+  const [minCalories, setMinCalories] = useState("");
+  const [maxCalories, setMaxCalories] = useState("");
+  const debounceTimer = useRef(null);
 
   useEffect(() => {
-    // Simulate initial load
-    const timer = setTimeout(() => setIsLoading(false), 500);
-    return () => clearTimeout(timer);
+    // Load categories and initial recipes on mount
+    const init = async () => {
+      try {
+        const cats = await getCategories();
+        setCategories(cats);
+      } catch {
+        // categories optional
+      }
+      try {
+        setIsLoading(true);
+        const initial = await getInitialRecipeBatch();
+        setRecipes(initial);
+        setApiSeedIndex(1);
+        setHasMoreApiResults(API_LOAD_SEEDS.length > 1);
+      } catch {
+        setError("Could not load recipes. Make sure the backend is running.");
+      } finally {
+        setIsLoading(false);
+        setIsInitialLoad(false);
+      }
+    };
+    init();
   }, []);
 
-  // Helpers to normalize ingredient text so suggestions and matching align with your data
-  const normalize = (text) => {
-    if (!text) return "";
-    const lower = String(text).toLowerCase();
-    const noParen = lower.replace(/\([^)]*\)/g, " ");
-    const noPunct = noParen.replace(/[^a-z\s]/g, " ");
-    const tokens = noPunct
-      .split(/\s+/)
-      .filter(Boolean)
-      .filter(
-        (t) =>
-          ![
-            "teaspoon",
-            "teaspoons",
-            "tablespoon",
-            "tablespoons",
-            "tsp",
-            "tbsp",
-            "cup",
-            "cups",
-            "gram",
-            "grams",
-            "kg",
-            "ml",
-            "liter",
-            "litre",
-            "pinch",
-            "dash",
-            "clove",
-            "cloves",
-            "slice",
-            "slices",
-            "inch",
-            "inches",
-            "large",
-            "medium",
-            "small",
-            "chopped",
-            "minced",
-            "grated",
-            "ground",
-            "powder",
-            "fresh",
-            "optional",
-            "to",
-            "taste",
-            "and",
-            "of",
-            "for",
-            "the",
-          ].includes(t)
-      );
-    // Keep a compact phrase of up to 3 tokens to capture "coriander leaves", "cumin seeds"
-    return tokens.slice(0, 3).join(" ").trim();
+  const fetchByCategory = useCallback(async (cat) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const results =
+        cat === "all"
+          ? await getInitialRecipeBatch()
+          : await getRecipesByCategory(cat);
+      setRecipes(results);
+      if (cat === "all") {
+        setApiSeedIndex(1);
+        setHasMoreApiResults(API_LOAD_SEEDS.length > 1);
+      } else {
+        setHasMoreApiResults(false);
+      }
+    } catch {
+      setError("Failed to load recipes for this category.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const handleCategoryChange = (cat) => {
+    setSelectedCategory(cat);
+    setSearchQuery("");
+    fetchByCategory(cat);
   };
 
-  const titleCase = (text) =>
-    String(text)
-      .toLowerCase()
-      .split(" ")
-      .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
-      .join(" ");
-
-  // Build ingredient suggestions ONLY from grocery products (to avoid recipe names appearing)
-  const productNames = initialProducts.map((p) => p.name);
-  const allIngredientOptions = productNames
-    .map((n) => {
-      const normalized = normalize(n);
-      return normalized && normalized.length >= 3
-        ? { value: normalized, label: n }
-        : null;
-    })
-    .filter(Boolean)
-    .sort((a, b) => a.label.localeCompare(b.label));
-
-  const suggestions = allIngredientOptions.filter((opt) =>
-    opt.label.toLowerCase().includes(ingredientQuery.toLowerCase())
-  );
-
-  const addIngredient = (raw) => {
-    const name = normalize(raw);
-    if (!name) return;
-    setSelectedIngredients((prev) =>
-      prev.includes(name) ? prev : [...prev, name]
-    );
-    setIngredientQuery("");
+  const handleSearchChange = (e) => {
+    const q = e.target.value;
+    setSearchQuery(q);
+    clearTimeout(debounceTimer.current);
+    if (!q.trim()) {
+      // reset to default
+      setSelectedCategory("all");
+      fetchByCategory("all");
+      return;
+    }
+    debounceTimer.current = setTimeout(async () => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const results = await searchRecipes(q);
+        setRecipes(results);
+        setSelectedCategory("all");
+        setHasMoreApiResults(false);
+      } catch {
+        setError("Search failed. Please try again.");
+      } finally {
+        setIsLoading(false);
+      }
+    }, 500);
   };
 
-  const removeIngredient = (name) => {
-    setSelectedIngredients((prev) => prev.filter((n) => n !== name));
+  const handleLoadMoreRecipes = async () => {
+    if (
+      !hasMoreApiResults ||
+      isLoadingMore ||
+      searchQuery ||
+      selectedCategory !== "all"
+    ) {
+      return;
+    }
+
+    setIsLoadingMore(true);
+    setError(null);
+
+    try {
+      let localSeedIndex = apiSeedIndex;
+      let mergedAny = false;
+
+      // Try a couple of seeds per click so user sees new cards even with overlaps.
+      for (
+        let attempts = 0;
+        attempts < 2 && localSeedIndex < API_LOAD_SEEDS.length;
+        attempts++
+      ) {
+        const seed = API_LOAD_SEEDS[localSeedIndex];
+        const nextBatch = await searchRecipes(seed);
+        setRecipes((prev) => {
+          const merged = mergeUniqueById(prev, nextBatch);
+          if (merged.length > prev.length) mergedAny = true;
+          return merged;
+        });
+        localSeedIndex += 1;
+      }
+
+      setApiSeedIndex(localSeedIndex);
+
+      if (localSeedIndex >= API_LOAD_SEEDS.length) {
+        setHasMoreApiResults(false);
+      } else if (!mergedAny) {
+        // If no new recipes were added from attempted seeds, allow one more click to continue.
+        setHasMoreApiResults(true);
+      }
+    } catch {
+      setError("Could not load more recipes right now. Please try again.");
+    } finally {
+      setIsLoadingMore(false);
+    }
   };
 
-  const matchesSelectedIngredients = (recipe) => {
-    if (selectedIngredients.length === 0) return true;
-    const normalizedLines = (recipe.ingredients || []).map((line) =>
-      normalize(line)
-    );
-    return selectedIngredients.every((sel) =>
-      normalizedLines.some((ing) => ing.includes(sel) || sel.includes(ing))
-    );
+  const calorieMatches = (recipe) => {
+    const calories = getRecipeCalories(recipe);
+    const min = minCalories === "" ? null : Number(minCalories);
+    const max = maxCalories === "" ? null : Number(maxCalories);
+
+    if (Number.isFinite(min) && calories < min) return false;
+    if (Number.isFinite(max) && calories > max) return false;
+    return true;
   };
 
-  const filteredRecipes = recipes.filter((recipe) => {
-    const categoryOk =
-      selectedCategory === "all" || recipe.category === selectedCategory;
-    return categoryOk && matchesSelectedIngredients(recipe);
-  });
-
+  const visibleRecipes = recipes.filter(calorieMatches);
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white py-10">
       <div className="py-5 text-center text-3xl font-semibold font-mono">
         Deliciously Easy Meals for Busy Lives
       </div>
 
-      {/* Category Filter (left) + Liked Link (right) */}
-      <div className="mb-8">
-        <div className="max-w-5xl mx-auto px-4 flex items-end justify-between gap-4">
-          <FancySelect
-            label="Filter by Diet Type"
-            value={selectedCategory}
-            onChange={setSelectedCategory}
-            options={[
-              { value: "all", label: "All Recipes" },
-              { value: "Vegetarian", label: "Vegetarian" },
-              { value: "Non-Vegetarian", label: "Non-Vegetarian" },
-            ]}
-          />
+      {/* Search bar + Liked Link */}
+      <div className="max-w-5xl mx-auto px-4 mb-6">
+        <div className="flex items-center gap-4">
+          <div className="relative flex-1">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={handleSearchChange}
+              placeholder="Search recipes by name (e.g. pasta, chicken curry…)"
+              className="w-full rounded-2xl border border-gray-200 bg-white py-3 pl-5 pr-12 text-gray-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => {
+                  setSearchQuery("");
+                  handleCategoryChange("all");
+                }}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 text-xl"
+              >
+                ×
+              </button>
+            )}
+          </div>
           <Link
             href="/liked"
             className="px-5 py-2.5 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 text-white font-semibold shadow-md hover:opacity-95"
@@ -157,80 +238,76 @@ const Recipe = () => {
         </div>
       </div>
 
-      {/* Ingredient Multi-Select */}
-      <div className="max-w-5xl mx-auto px-4">
-        <div className="bg-white border border-gray-200 rounded-2xl p-4 md:p-5 shadow-sm">
-          <div className="flex flex-col md:flex-row md:items-center md:gap-4">
-            <div className="flex-1">
-              <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">
-                Filter by Ingredients
-              </div>
-              <div className="relative">
-                <input
-                  value={ingredientQuery}
-                  onChange={(e) => setIngredientQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addIngredient(ingredientQuery.trim());
-                    }
-                  }}
-                  placeholder="Type an ingredient (e.g., onion) and press Enter"
-                  className="w-full bg-white border border-gray-200 rounded-xl py-2.5 px-3 text-gray-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
-                />
-                {ingredientQuery && suggestions.length > 0 && (
-                  <div className="absolute z-10 mt-2 w-full bg-white border border-gray-200 rounded-xl shadow-xl max-h-64 overflow-auto">
-                    <ul className="py-1">
-                      {suggestions.slice(0, 10).map((opt) => (
-                        <li key={opt.value}>
-                          <button
-                            type="button"
-                            onClick={() => addIngredient(opt.value)}
-                            className="w-full text-left px-3 py-2 hover:bg-purple-50 text-gray-800"
-                          >
-                            {opt.label}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="mt-3 md:mt-0">
+      {/* Category pills */}
+      {categories.length > 0 && (
+        <div className="max-w-5xl mx-auto px-4 mb-6">
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => handleCategoryChange("all")}
+              className={`px-4 py-1.5 rounded-full text-sm font-semibold border transition-colors ${
+                selectedCategory === "all"
+                  ? "bg-purple-600 text-white border-purple-600"
+                  : "bg-white text-gray-700 border-gray-300 hover:border-purple-400"
+              }`}
+            >
+              All
+            </button>
+            {categories.map((cat) => (
               <button
-                type="button"
-                onClick={() => {
-                  setSelectedIngredients([]);
-                  setIngredientQuery("");
-                }}
-                className="px-4 py-2 rounded-full border border-gray-300 text-gray-700 hover:bg-gray-50"
+                key={cat.id}
+                onClick={() => handleCategoryChange(cat.name)}
+                className={`px-4 py-1.5 rounded-full text-sm font-semibold border transition-colors ${
+                  selectedCategory === cat.name
+                    ? "bg-purple-600 text-white border-purple-600"
+                    : "bg-white text-gray-700 border-gray-300 hover:border-purple-400"
+                }`}
               >
-                Clear Ingredients
+                {cat.name}
               </button>
-            </div>
+            ))}
           </div>
+        </div>
+      )}
 
-          {selectedIngredients.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {selectedIngredients.map((name) => (
-                <span
-                  key={name}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200"
-                >
-                  {titleCase(name)}
-                  <button
-                    type="button"
-                    onClick={() => removeIngredient(name)}
-                    className="text-purple-600 hover:text-purple-800"
-                    aria-label={`Remove ${name}`}
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
+      <div className="max-w-5xl mx-auto px-4 mb-6">
+        <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[160px] flex-1">
+              <label className="block text-xs font-semibold text-gray-600 mb-1">
+                Min Calories
+              </label>
+              <input
+                type="number"
+                min="0"
+                placeholder="e.g. 200"
+                value={minCalories}
+                onChange={(e) => setMinCalories(e.target.value)}
+                className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+              />
             </div>
-          )}
+            <div className="min-w-[160px] flex-1">
+              <label className="block text-xs font-semibold text-gray-600 mb-1">
+                Max Calories
+              </label>
+              <input
+                type="number"
+                min="0"
+                placeholder="e.g. 600"
+                value={maxCalories}
+                onChange={(e) => setMaxCalories(e.target.value)}
+                className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+              />
+            </div>
+            <button
+              onClick={() => {
+                setMinCalories("");
+                setMaxCalories("");
+              }}
+              className="px-4 py-2 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+            >
+              Clear Calorie Filter
+            </button>
+          </div>
         </div>
       </div>
 
@@ -239,27 +316,33 @@ const Recipe = () => {
         <div className="flex items-center justify-between">
           <div className="text-sm text-gray-600">
             <span className="font-semibold text-purple-600">
-              {filteredRecipes.length}
+              {visibleRecipes.length}
             </span>{" "}
-            {filteredRecipes.length === 1 ? "recipe found" : "recipes found"}
-            {selectedIngredients.length > 0 && (
+            {visibleRecipes.length === 1 ? "recipe found" : "recipes found"}
+            {searchQuery && (
               <span className="ml-2 text-gray-500">
-                with {selectedIngredients.length}{" "}
-                {selectedIngredients.length === 1
-                  ? "ingredient"
-                  : "ingredients"}
+                for &quot;{searchQuery}&quot;
               </span>
             )}
           </div>
         </div>
       </div>
 
+      {/* Error message */}
+      {error && (
+        <div className="max-w-5xl mx-auto px-4 mb-4">
+          <div className="rounded-xl bg-red-50 border border-red-200 p-4 text-red-700 text-sm">
+            {error}
+          </div>
+        </div>
+      )}
+
       <div className="pt-5 flex flex-col gap-10 items-center">
-        {isLoading ? (
+        {isLoading || isInitialLoad ? (
           <RecipeListSkeleton count={3} />
         ) : (
           <>
-            {filteredRecipes.map((recipe, index) => (
+            {visibleRecipes.map((recipe, index) => (
               <motion.div
                 key={recipe.id}
                 initial={{ opacity: 0, y: 40 }}
@@ -299,21 +382,37 @@ const Recipe = () => {
                     <h4 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
                       {recipe.name}
                     </h4>
-                    <span
-                      className={`px-3 py-1 rounded-full text-sm font-medium ${
-                        recipe.category === "Vegetarian"
-                          ? "bg-green-100 text-green-800"
-                          : "bg-red-100 text-red-800"
-                      }`}
-                    >
-                      {recipe.category === "Vegetarian"
-                        ? "🥬 Veg"
-                        : "🍖 Non-Veg"}
-                    </span>
+                    <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-medium ${
+                          recipe.category === "Vegetarian"
+                            ? "bg-green-100 text-green-800"
+                            : "bg-red-100 text-red-800"
+                        }`}
+                      >
+                        {recipe.category === "Vegetarian"
+                          ? "🥬 Veg"
+                          : "🍖 Non-Veg"}
+                      </span>
+                      {recipe.mealCategory && (
+                        <span className="px-3 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                          {recipe.mealCategory}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-gray-700 mb-6 text-base md:text-lg opacity-95 line-clamp-3">
-                    {recipe.instructions}
-                  </p>
+                  {recipe.instructions && (
+                    <p className="text-gray-700 mb-6 text-base md:text-lg opacity-95 line-clamp-3">
+                      {recipe.instructions}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-3 mb-5 text-sm text-gray-600">
+                    {recipe.area && <span>🌍 {recipe.area}</span>}
+                    <span>👥 Serves: {recipe.servings || 4}</span>
+                    {getRecipeCalories(recipe) > 0 && (
+                      <span>🔥 ~{getRecipeCalories(recipe)} kcal</span>
+                    )}
+                  </div>
                   <Link href={`/ingredients/${recipe.id}`} passHref>
                     <motion.button
                       whileHover={{
@@ -342,7 +441,7 @@ const Recipe = () => {
                 </div>
               </motion.div>
             ))}
-            {filteredRecipes.length === 0 && (
+            {visibleRecipes.length === 0 && !isLoading && (
               <div className="max-w-md mx-auto text-center py-12 px-4">
                 <div className="mb-6">
                   <svg
@@ -363,15 +462,14 @@ const Recipe = () => {
                   No recipes found
                 </h3>
                 <p className="text-gray-600 mb-6">
-                  {selectedIngredients.length > 0
-                    ? "Try adjusting your ingredient filters or search for different ingredients."
-                    : "Try adjusting your filters or browse all recipes."}
+                  Try a different search term or browse by category above.
                 </p>
                 <button
                   onClick={() => {
-                    setSelectedCategory("all");
-                    setSelectedIngredients([]);
-                    setIngredientQuery("");
+                    setSearchQuery("");
+                    handleCategoryChange("all");
+                    setMinCalories("");
+                    setMaxCalories("");
                   }}
                   className="px-6 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-full font-semibold hover:opacity-90 transition-opacity"
                 >
@@ -379,6 +477,28 @@ const Recipe = () => {
                 </button>
               </div>
             )}
+
+            {recipes.length > 0 &&
+              selectedCategory === "all" &&
+              !searchQuery && (
+                <div className="w-full max-w-5xl flex justify-center pb-6">
+                  <button
+                    onClick={handleLoadMoreRecipes}
+                    disabled={!hasMoreApiResults || isLoadingMore}
+                    className={`px-8 py-3 rounded-full font-semibold transition-opacity ${
+                      hasMoreApiResults && !isLoadingMore
+                        ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:opacity-90"
+                        : "bg-gray-200 text-gray-500 cursor-not-allowed"
+                    }`}
+                  >
+                    {isLoadingMore
+                      ? "Loading more..."
+                      : hasMoreApiResults
+                        ? "Load More Recipes"
+                        : "No More Recipes"}
+                  </button>
+                </div>
+              )}
           </>
         )}
       </div>
