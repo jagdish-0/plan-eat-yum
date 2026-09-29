@@ -68,36 +68,7 @@ const chefs = [
       instagram: "harinayak",
       twitter: "harinayak",
     },
-  },
-  {
-    id: 8,
-    name: "Chef Ananya Das",
-    image: "/Chefs/chef4.jpg",
-    bio: "Chef Ananya Das is a rising star in Indian fusion cuisine, blending regional Indian flavors with global culinary trends. Her dishes are known for their vibrant colors and unexpected, delightful combinations.",
-    social: {
-      instagram: "ananyadas_kitchen",
-      twitter: "chef_ananya",
-    },
-  },
-  {
-    id: 9,
-    name: "Chef Rohan Kapoor",
-    image: "/Chefs/chef5.jpg",
-    bio: "With a deep love for street food, Chef Rohan Kapoor elevates classic Indian street eats to gourmet levels. His innovative techniques respect tradition while offering a fresh perspective on beloved snacks.",
-    social: {
-      instagram: "rohankapoor_eats",
-      twitter: "rohan_streetfood",
-    },
-  },
-  {
-    id: 10,
-    name: "Chef Zara Khan",
-    image: "/Chefs/chef6.jpg",
-    bio: "Chef Zara Khan is celebrated for her healthy and wholesome Indian recipes. She focuses on nutrition without compromising on taste, making traditional dishes accessible and delicious for health-conscious diners.",
-    social: {
-      instagram: "zarakhan_healthy",
-      twitter: "healthy_chefzara",
-    },
-  },
+  }
 ];
 export default chefs;
+

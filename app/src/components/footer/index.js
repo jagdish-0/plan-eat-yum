@@ -3,16 +3,16 @@ import React from "react";
 
 export default function Footer() {
   return (
-    <footer className="bg-gradient-to-b from-gray-900 to-gray-800 text-gray-300">
+    <footer className="bg-[#210E0F] text-gray-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-12">
           {/* Brand Section */}
           <div className="space-y-6">
             <Link href="/" className="inline-block">
               <img
-                src="plan-eat-yum.png"
-                alt="Plan Eat Yum"
-                className="h-16 hover:opacity-90 transition-opacity"
+                src="/images/feasto.png"
+                alt="Feasto"
+                className="h-16 w-16 object-contain hover:opacity-90 transition-opacity"
               />
             </Link>
             <p className="text-gray-400 leading-relaxed">
@@ -145,7 +145,7 @@ export default function Footer() {
                     d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
                   />
                 </svg>
-                <span>contact@planeatyum.com</span>
+                <span>contact@feasto.com</span>
               </p>
               <p className="flex items-center space-x-3">
                 <svg
@@ -170,7 +170,7 @@ export default function Footer() {
         {/* Copyright */}
         <div className="mt-12 pt-8 border-t border-gray-700">
           <p className="text-center text-gray-400">
-            © {new Date().getFullYear()} Plan Eat Yum. All rights reserved.
+            © {new Date().getFullYear()} Feasto. All rights reserved.
           </p>
         </div>
       </div>

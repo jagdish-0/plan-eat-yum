@@ -12,6 +12,7 @@ import {
   SearchOutlined,
   UserOutlined,
   CalendarOutlined,
+  HeartOutlined,
   MenuOutlined,
   CloseOutlined,
 } from "@ant-design/icons";
@@ -29,8 +30,8 @@ const MealPlanModal = dynamic(() => import("../mealplan/MealPlanModal"), {
 
 const navLinks = [
   { name: "Home", href: "/" },
-  { name: "About", href: "/about" },
-  { name: "Recipe", href: "/recipe" },
+  { name: "My Kitchen", href: "/pantry" },
+  { name: "Recipes", href: "/cook" },
   { name: "Chef", href: "/chef" },
   { name: "Grocery", href: "/grocery" },
   { name: "Expense Splitter", href: "/ExpenseSplitter" },
@@ -98,6 +99,17 @@ const Header = () => {
   }, [pathname]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const openLoginModal = () => setIsLoginModalOpen(true);
+    window.addEventListener("openLoginModal", openLoginModal);
+
+    return () => {
+      window.removeEventListener("openLoginModal", openLoginModal);
+    };
+  }, []);
+
+  useEffect(() => {
     if (typeof document === "undefined") return;
     document.body.style.overflow = isMobileMenuOpen ? "hidden" : "";
     return () => {
@@ -157,29 +169,20 @@ const Header = () => {
   const handleSearchChange = async (event) => {
     const query = event.target.value;
     setSearchQuery(query);
-    if (query.trim().length > 0) {
-      const sourceRecipes = await loadRecipes();
-      const filtered = sourceRecipes.filter((recipe) =>
-        recipe.name.toLowerCase().includes(query.toLowerCase()),
-      );
-      setSearchResults(filtered);
-    } else {
-      setSearchResults([]);
-    }
+    setSearchResults([]);
   };
 
   const handleSearchSubmit = (event) => {
     event.preventDefault();
     if (searchQuery.trim()) {
-      navigate(`/search?q=${encodeURIComponent(searchQuery)}`);
+      navigate(`/cook?q=${encodeURIComponent(searchQuery)}`);
     } else {
-      navigate("/search");
+      navigate("/cook");
     }
   };
 
   const handleSearchFocus = () => {
     setIsSearchFocused(true);
-    loadRecipes();
   };
 
   return (
@@ -201,19 +204,19 @@ const Header = () => {
           <div className="logo flex items-center flex-shrink-0 relative group">
             <Link href="/">
               <img
-                src="/plan-eat-yum.png"
-                alt="PlanEatYum"
-                className="h-12 md:h-20 object-contain relative z-10"
+                src="/images/feasto.png"
+                alt="Feasto"
+                className="h-14 w-14 object-contain relative z-10"
               />
             </Link>
           </div>
-          <nav className="hidden md:flex items-center ml-8 gap-6">
+          <nav className="hidden xl:flex items-center ml-6 gap-5">
             {navLinks.map((nav) => (
               <Link
                 key={nav.name} // Using name as key, assuming unique names
                 href={nav.href}
                 prefetch
-                className={`text-lg font-medium ${
+                className={`text-sm font-medium ${
                   pathname === nav.href
                     ? "text-purple-600"
                     : "text-gray-700 hover:text-purple-600"
@@ -228,7 +231,7 @@ const Header = () => {
         <div className="flex items-center gap-2 md:gap-4">
           <form
             onSubmit={handleSearchSubmit}
-            className="relative flex items-center"
+            className="relative hidden sm:flex items-center"
           >
             <input
               type="text"
@@ -237,10 +240,12 @@ const Header = () => {
               onChange={handleSearchChange}
               onFocus={handleSearchFocus}
               onBlur={() => setTimeout(() => setIsSearchFocused(false), 100)}
-              className="px-3 md:px-4 py-2 rounded-full border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all pr-10 w-32 sm:w-44 md:w-64 text-sm md:text-base"
+              aria-label="Search recipes"
+              className="px-3 md:px-4 py-2 rounded-full border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all pr-10 w-36 lg:w-44 text-sm"
             />
             <button
               type="submit"
+              aria-label="Find recipes"
               className="absolute right-0 top-0 h-full px-3 py-2 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-r-full hover:opacity-90 transition-opacity flex items-center justify-center"
             >
               <SearchOutlined className="w-5 h-5" />
@@ -282,6 +287,20 @@ const Header = () => {
             <CalendarOutlined className="text-lg" />
           </button>
 
+          <Link
+            href="/liked"
+            prefetch
+            aria-label="Open liked recipes"
+            title="Liked Recipes"
+            className={`flex items-center justify-center w-10 h-10 rounded-full border transition-colors shadow-sm ${
+              pathname === "/liked"
+                ? "border-red-200 bg-red-50 text-red-600"
+                : "border-gray-200 bg-white text-gray-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+            }`}
+          >
+            <HeartOutlined className="text-lg" />
+          </Link>
+
           {loading ? (
             <div className="w-10 h-10 flex items-center justify-center">
               Loading...
@@ -304,7 +323,7 @@ const Header = () => {
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(true)}
-            className="md:hidden flex items-center justify-center w-10 h-10 rounded-full border border-gray-300 text-gray-700 bg-white"
+            className="xl:hidden flex items-center justify-center w-10 h-10 rounded-full border border-gray-300 text-gray-700 bg-white"
             aria-label="Open menu"
             title="Open menu"
           >
@@ -326,7 +345,7 @@ const Header = () => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-40 bg-black/40 md:hidden"
+              className="fixed inset-0 z-40 bg-black/40 xl:hidden"
               aria-label="Close menu overlay"
             />
             <motion.aside
@@ -334,7 +353,7 @@ const Header = () => {
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "tween", duration: 0.22 }}
-              className="fixed right-0 top-0 bottom-0 z-50 w-72 max-w-[85vw] bg-white shadow-2xl border-l border-gray-200 p-5 md:hidden"
+              className="fixed right-0 top-0 bottom-0 z-50 w-72 max-w-[85vw] bg-white shadow-2xl border-l border-gray-200 p-5 xl:hidden"
             >
               <div className="flex items-center justify-between mb-6">
                 <span className="text-lg font-semibold text-gray-800">
@@ -407,3 +426,4 @@ const Header = () => {
 };
 
 export default Header;
+

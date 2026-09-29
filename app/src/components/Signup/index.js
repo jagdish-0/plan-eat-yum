@@ -90,7 +90,7 @@ const SignupScreen = ({ onClose, onSwitchToLogin, onLoginSuccess }) => {
 
     setIsLoading(true);
     try {
-      const response = await axios.post(`${API_BASE_URL}/users/signup`, {
+      const response = await axios.post("/api/account/signup", {
         username: values.username,
         email: values.email,
         password: values.password,
@@ -105,7 +105,7 @@ const SignupScreen = ({ onClose, onSwitchToLogin, onLoginSuccess }) => {
       }
     } catch (error) {
       const errorMessage =
-        error.response?.data?.error || "Failed to register. Please try again.";
+        error.response?.data?.message || error.response?.data?.error || "Failed to register. Please try again.";
       addToast(errorMessage, "error");
     } finally {
       setIsLoading(false);

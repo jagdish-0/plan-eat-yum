@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import React from "react";
 import { motion } from "framer-motion";
 import { FaHeart, FaUsers, FaAward } from "react-icons/fa";
@@ -41,9 +42,13 @@ export default function About() {
               className="relative flex justify-center lg:justify-start"
             >
               <div className="relative w-full max-w-md md:max-w-lg lg:max-w-xl xl:max-w-2xl">
-                <img
-                  src="/images/plan-eat-yum.png"
-                  alt="Plan Eat Yum"
+                <Image
+                  src="/images/feasto.png"
+                  alt="Feasto"
+                  width={720}
+                  height={480}
+                  quality={100}
+                  priority
                   className="w-full h-auto transform transition-transform duration-500 hover:scale-105 drop-shadow-2xl scale-110"
                 />
                 <div className="absolute inset-0 bg-gradient-to-r from-purple-600/20 to-pink-600/20 rounded-full blur-3xl -z-10 scale-125"></div>
@@ -90,9 +95,12 @@ export default function About() {
             variants={imageVariants}
             className="relative group overflow-hidden rounded-2xl shadow-xl transform transition-transform duration-300 hover:scale-[1.02]"
           >
-            <img
-              src="/images/plan-eat-yum.png"
+            <Image
+              src="/images/feasto.png"
               alt="Our Kitchen"
+              width={720}
+              height={560}
+              quality={100}
               className="w-full h-full object-contain p-8 bg-gradient-to-br from-purple-50 to-pink-50"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-purple-600/10 to-pink-600/10 group-hover:opacity-0 transition-opacity"></div>
@@ -105,7 +113,7 @@ export default function About() {
             className="space-y-6 text-gray-700 leading-relaxed text-lg"
           >
             <p>
-              Founded with a passion for culinary excellence, we've been serving
+              Founded with a passion for culinary excellence, we&apos;ve been serving
               memorable dining experiences for over a decade. Our journey began
               with a simple idea: to create a space where food brings people
               together and creates lasting memories.

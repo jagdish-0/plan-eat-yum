@@ -2,7 +2,7 @@
 import HomeScreen from "@/components/home";
 
 export const metadata = {
-  title: "Plan Eat Yum",
+  title: "Feasto",
 };
 
 export default function Home() {

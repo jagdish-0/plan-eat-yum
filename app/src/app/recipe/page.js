@@ -1,6 +1,5 @@
-import Recipe from "@/components/recipe";
-import React from "react";
+import { redirect } from 'next/navigation';
 
 export default function Page() {
-  return <Recipe />;
+  redirect('/cook');
 }

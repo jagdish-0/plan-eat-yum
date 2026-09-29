@@ -1,6 +1,6 @@
-import ExpenseSplitter from "@/components/ExpenseSplitter";
-import React from "react";
+import ExpenseSplitter from "@/components/ExpenseSplitter/ExpenseLedger";
+import React, { Suspense } from "react";
 
 export default function Page() {
-  return <ExpenseSplitter />;
+  return <Suspense fallback={<p className="p-8 text-center">Loading expense splitter…</p>}><ExpenseSplitter /></Suspense>;
 }

@@ -211,9 +211,10 @@ export async function getRecipesByArea(area, limit = 24) {
 }
 
 export async function getRecipeById(id) {
-  const data = await apiFetch(`/recipes/${id}`);
-  const normalized = normalizeRecipe(data);
-  return normalized && isAllowedRecipe(normalized) ? normalized : null;
+  const response = await fetch(`/api/cook?id=${encodeURIComponent(id)}`);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Could not load recipe");
+  return data.recipes?.[0] || null;
 }
 
 export async function getRandomRecipe() {
@@ -224,3 +225,58 @@ export async function getRandomRecipe() {
   }
   return null;
 }
+
+export async function getSavedRecipesForCurrentUser(user) {
+  if (!user?.id) return [];
+
+  const response = await fetch("/api/account/me/saved-recipes", {
+    headers: {
+      
+    },
+  });
+
+  if (response.status === 401 || response.status === 404) {
+    return [];
+  }
+
+  if (!response.ok) {
+    throw new Error("Could not load saved recipes.");
+  }
+
+  const data = await response.json();
+  return Array.isArray(data) ? data.map((mealId) => String(mealId)) : [];
+}
+
+export async function toggleSavedRecipe(user, mealId, shouldSave) {
+  if (!user?.id || !mealId) {
+    return [];
+  }
+
+  const response = await fetch(
+    `/api/account/me/saved-recipes/${encodeURIComponent(String(mealId))}`,
+    {
+      method: shouldSave ? "POST" : "DELETE",
+      headers: {
+        
+        "Content-Type": "application/json",
+      },
+    },
+  );
+
+  if (response.status === 401) {
+    throw new Error("Please log in to save recipes.");
+  }
+
+  if (response.status === 404) {
+    throw new Error("Recipe not found.");
+  }
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(payload.message || "Could not update saved recipes.");
+  }
+
+  const payload = await response.json().catch(() => []);
+  return Array.isArray(payload) ? payload.map((value) => String(value)) : [];
+}
+

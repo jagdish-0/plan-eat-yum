@@ -74,7 +74,7 @@ const LoginScreen = ({ onClose, onSwitchToSignup, onLoginSuccess }) => {
 
     setIsLoading(true);
     try {
-      const response = await axios.post(`${API_BASE_URL}/users/login`, values);
+      const response = await axios.post("/api/account/login", values);
 
       if (response && response.data) {
         login(response.data.user || response.data);
@@ -85,7 +85,7 @@ const LoginScreen = ({ onClose, onSwitchToSignup, onLoginSuccess }) => {
       }
     } catch (error) {
       const errorMessage =
-        error.response?.data?.error || "Failed to login. Please try again.";
+        error.response?.data?.message || error.response?.data?.error || "Failed to login. Please try again.";
       addToast(errorMessage, "error");
     } finally {
       setIsLoading(false);
@@ -210,7 +210,7 @@ const LoginScreen = ({ onClose, onSwitchToSignup, onLoginSuccess }) => {
             </Button>
 
             <div className="text-center text-sm text-gray-600">
-              Don't have an account?{" "}
+              Don&apos;t have an account?{" "}
               <button
                 onClick={onSwitchToSignup}
                 className="text-purple-600 hover:text-purple-700 font-medium"

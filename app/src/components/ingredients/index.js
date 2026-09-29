@@ -12,19 +12,18 @@ import {
   FaMinusCircle,
 } from "react-icons/fa";
 import Link from "next/link";
+import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
+import {
+  getSavedRecipesForCurrentUser,
+  toggleSavedRecipe,
+} from "../../lib/api";
 
 const Ingredients = ({ recipe, initialProducts }) => {
-  if (!recipe) {
-    return (
-      <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8 flex justify-center items-center">
-        <div className="text-center text-red-600 font-bold text-2xl">
-          Recipe not found.
-        </div>
-      </div>
-    );
-  }
-
+  const { user, isAuthenticated } = useAuth();
+  const { addToast } = useToast();
   const [isFavorite, setIsFavorite] = useState(false);
+  const [isSavingFavorite, setIsSavingFavorite] = useState(false);
   const [showCopied, setShowCopied] = useState(false);
   const [cart, setCart] = useState([]);
   const [servings, setServings] = useState(recipe.servings || 4);
@@ -57,15 +56,33 @@ const Ingredients = ({ recipe, initialProducts }) => {
     }
   };
 
-  const handleUpdateQuantity = (ingredient, change) => {
-    const currentCart = JSON.parse(localStorage.getItem("groceryCart") || "[]");
+  const getMatchingProduct = (ingredient) => {
+    const ingredientLower = ingredient.toLowerCase();
+    const mappings = {
+      oil: ["vegetable oil", "cooking oil"],
+      onion: ["onions", "fresh onions"],
+      tomato: ["tomatoes", "fresh tomatoes"],
+      potato: ["potatoes", "fresh potatoes"],
+      garlic: ["garlic cloves", "fresh garlic"],
+      ginger: ["fresh ginger", "ginger root"],
+      rice: ["basmati rice", "jasmine rice", "cooked rice"],
+      salt: ["table salt", "sea salt"],
+      pepper: ["black pepper", "ground pepper"],
+      chili: ["chili powder", "red chili powder"],
+      cumin: ["cumin powder", "ground cumin"],
+      coriander: ["coriander powder", "ground coriander"],
+      turmeric: ["turmeric powder", "ground turmeric"],
+      "garam masala": ["garam masala powder"],
+      paneer: ["cottage cheese", "fresh paneer"],
+      yogurt: ["curd", "plain yogurt"],
+      milk: ["whole milk", "fresh milk"],
+      butter: ["unsalted butter", "clarified butter"],
+      flour: ["all-purpose flour", "wheat flour"],
+      sugar: ["white sugar", "granulated sugar"],
+    };
 
-    // Enhanced ingredient matching with better logic
-    const matchingProduct = initialProducts.find((product) => {
-      const ingredientLower = ingredient.toLowerCase();
+    return initialProducts.find((product) => {
       const productLower = product.name.toLowerCase();
-
-      // Direct match
       if (
         ingredientLower.includes(productLower) ||
         productLower.includes(ingredientLower)
@@ -73,56 +90,31 @@ const Ingredients = ({ recipe, initialProducts }) => {
         return true;
       }
 
-      // Common ingredient mappings
-      const mappings = {
-        oil: ["vegetable oil", "cooking oil"],
-        onion: ["onions", "fresh onions"],
-        tomato: ["tomatoes", "fresh tomatoes"],
-        potato: ["potatoes", "fresh potatoes"],
-        garlic: ["garlic cloves", "fresh garlic"],
-        ginger: ["fresh ginger", "ginger root"],
-        rice: ["basmati rice", "jasmine rice", "cooked rice"],
-        salt: ["table salt", "sea salt"],
-        pepper: ["black pepper", "ground pepper"],
-        chili: ["chili powder", "red chili powder"],
-        cumin: ["cumin powder", "ground cumin"],
-        coriander: ["coriander powder", "ground coriander"],
-        turmeric: ["turmeric powder", "ground turmeric"],
-        "garam masala": ["garam masala powder"],
-        paneer: ["cottage cheese", "fresh paneer"],
-        yogurt: ["curd", "plain yogurt"],
-        milk: ["whole milk", "fresh milk"],
-        butter: ["unsalted butter", "clarified butter"],
-        flour: ["all-purpose flour", "wheat flour"],
-        sugar: ["white sugar", "granulated sugar"],
-      };
-
-      // Check mappings
-      for (const [key, values] of Object.entries(mappings)) {
-        if (
+      return Object.entries(mappings).some(
+        ([key, values]) =>
           ingredientLower.includes(key) &&
-          values.some((v) => productLower.includes(v))
-        ) {
-          return true;
-        }
-      }
-
-      return false;
+          values.some((value) => productLower.includes(value)),
+      );
     });
+  };
 
-    let itemToAddOrUpdate;
-    if (matchingProduct) {
-      itemToAddOrUpdate = { ...matchingProduct };
-    } else {
-      itemToAddOrUpdate = {
-        id: `custom-${ingredient.replace(/\\s+/g, "-")}`.toLowerCase(),
-        name: ingredient,
-        category: "Other (Recipe Ingredient)",
-        price: 0,
-        image: "/placeholder-food.png",
-        stock: 100,
-      };
-    }
+  const getCartItem = (ingredient) => {
+    const matchingProduct = getMatchingProduct(ingredient);
+    if (matchingProduct) return matchingProduct;
+
+    return {
+      id: `custom-${ingredient.replace(/\s+/g, "-")}`.toLowerCase(),
+      name: ingredient,
+      category: "Other (Recipe Ingredient)",
+      price: 0,
+      image: "/placeholder-food.png",
+      stock: 100,
+    };
+  };
+
+  const handleUpdateQuantity = (ingredient, change) => {
+    const currentCart = JSON.parse(localStorage.getItem("groceryCart") || "[]");
+    const itemToAddOrUpdate = getCartItem(ingredient);
 
     const existingItemIndex = currentCart.findIndex(
       (item) => item.id === itemToAddOrUpdate.id,
@@ -160,26 +152,75 @@ const Ingredients = ({ recipe, initialProducts }) => {
   };
 
   useEffect(() => {
-    if (typeof window !== "undefined" && recipe?.id) {
-      const saved = JSON.parse(localStorage.getItem("likedRecipes") || "[]");
-      setIsFavorite(saved.includes(recipe.id));
+    if (typeof window === "undefined" || !recipe?.id) {
+      setIsFavorite(false);
+      return;
     }
-  }, [recipe?.id]);
 
-  const toggleFavorite = () => {
-    if (typeof window === "undefined" || !recipe?.id) return;
-    setIsFavorite((prev) => {
-      const next = !prev;
-      const saved = JSON.parse(localStorage.getItem("likedRecipes") || "[]");
-      let updated;
-      if (next) {
-        updated = Array.from(new Set([...saved, recipe.id]));
-      } else {
-        updated = saved.filter((id) => id !== recipe.id);
+    if (!isAuthenticated || !user?.id) {
+      setIsFavorite(false);
+      return;
+    }
+
+    let isMounted = true;
+
+    const syncFavoriteState = async () => {
+      try {
+        const saved = await getSavedRecipesForCurrentUser(user);
+        if (isMounted) {
+          setIsFavorite(saved.includes(String(recipe.id)));
+        }
+      } catch {
+        if (isMounted) {
+          setIsFavorite(false);
+        }
       }
-      localStorage.setItem("likedRecipes", JSON.stringify(updated));
-      return next;
-    });
+    };
+
+    syncFavoriteState();
+    return () => {
+      isMounted = false;
+    };
+  }, [recipe?.id, user?.id, isAuthenticated]);
+
+  if (!recipe) {
+    return (
+      <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8 flex justify-center items-center">
+        <div className="text-center text-red-600 font-bold text-2xl">
+          Recipe not found.
+        </div>
+      </div>
+    );
+  }
+
+  const toggleFavorite = async () => {
+    if (typeof window === "undefined" || !recipe?.id) return;
+
+    if (!isAuthenticated || !user?.id) {
+      window.dispatchEvent(new CustomEvent("openLoginModal"));
+      addToast("Please log in to save recipes.", "warning");
+      return;
+    }
+
+    if (isSavingFavorite) return;
+
+    const previousFavorite = isFavorite;
+    const nextFavorite = !previousFavorite;
+    setIsSavingFavorite(true);
+    setIsFavorite(nextFavorite);
+
+    try {
+      const savedIds = await toggleSavedRecipe(user, recipe.id, nextFavorite);
+      setIsFavorite(savedIds.includes(String(recipe.id)));
+    } catch (error) {
+      setIsFavorite(previousFavorite);
+      addToast(
+        error?.message || "Could not update saved recipes.",
+        "error",
+      );
+    } finally {
+      setIsSavingFavorite(false);
+    }
   };
 
   const handleShopAll = () => {
@@ -189,23 +230,7 @@ const Ingredients = ({ recipe, initialProducts }) => {
     const newCart = [...currentCart];
 
     recipe.ingredients.forEach((ingredient) => {
-      const matchingProduct = initialProducts.find((product) =>
-        ingredient.toLowerCase().includes(product.name.toLowerCase()),
-      );
-
-      let itemToAddOrUpdate;
-      if (matchingProduct) {
-        itemToAddOrUpdate = { ...matchingProduct };
-      } else {
-        itemToAddOrUpdate = {
-          id: `custom-${ingredient.replace(/\\s+/g, "-")}`.toLowerCase(),
-          name: ingredient,
-          category: "Other (Recipe Ingredient)",
-          price: 0,
-          image: "/placeholder-food.png",
-          stock: 100,
-        };
-      }
+      const itemToAddOrUpdate = getCartItem(ingredient);
 
       const existingItemIndex = newCart.findIndex(
         (item) => item.id === itemToAddOrUpdate.id,
@@ -315,9 +340,11 @@ const Ingredients = ({ recipe, initialProducts }) => {
             <div className="absolute top-4 right-4 flex gap-2">
               <button
                 onClick={toggleFavorite}
+                disabled={isSavingFavorite}
                 className={`p-2 rounded-full ${
                   isFavorite ? "bg-red-500" : "bg-white"
-                } shadow-md hover:scale-110 transition-transform`}
+                } shadow-md hover:scale-110 transition-transform disabled:opacity-60`}
+                aria-label={isFavorite ? "Remove recipe from saved list" : "Save recipe"}
               >
                 <FaHeart
                   className={`w-6 h-6 ${
@@ -432,23 +459,12 @@ const Ingredients = ({ recipe, initialProducts }) => {
                   </h3>
                   <ul className="space-y-2">
                     {ingredients.map((ingredient, index) => {
-                      const tempId =
-                        initialProducts.find((product) =>
-                          ingredient
-                            .toLowerCase()
-                            .includes(product.name.toLowerCase()),
-                        )?.id ||
-                        `custom-${ingredient.replace(
-                          /\\s+/g,
-                          "-",
-                        )}`.toLowerCase();
+                      const originalIngredient = recipe.ingredients[index];
+                      const tempId = getCartItem(originalIngredient).id;
                       const itemInCart = cart.find(
                         (item) => item.id === tempId,
                       );
                       const quantity = itemInCart ? itemInCart.quantity : 0;
-
-                      // Use original ingredient for cart matching, but display scaled
-                      const originalIngredient = recipe.ingredients[index];
 
                       return (
                         <li

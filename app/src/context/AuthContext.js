@@ -1,69 +1,22 @@
-"use client";
-import React, {
-  createContext,
-  useContext,
-  useState,
-  useCallback,
-  useEffect,
-} from "react";
-import axios from "axios";
-
+'use client';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 const AuthContext = createContext(null);
-
-export const AuthProvider = ({ children }) => {
+export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true); // To check if user is already logged in
-
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
-    const checkAuthStatus = async () => {
-      // Check for user data in localStorage on initial load
-      const storedUserData = localStorage.getItem("user");
-      if (storedUserData) {
-        try {
-          const parsedUser = JSON.parse(storedUserData);
-          // In a real application, you would also send this token/user data
-          // to your backend for validation to ensure the session is still active.
-          // For now, we'll assume if it's in localStorage, it's valid.
-          setUser(parsedUser);
-        } catch (e) {
-          console.error("Failed to parse user data from localStorage", e);
-          localStorage.removeItem("user"); // Clear corrupted data
-        }
-      }
-      setLoading(false);
-    };
-    checkAuthStatus();
+    const controller = new AbortController();
+    fetch('/api/account/profile', { signal: controller.signal }).then(async response => response.ok ? response.json() : null).then(setUser).catch(() => {}).finally(() => setLoading(false));
+    return () => controller.abort();
   }, []);
-
-  const login = useCallback(async (userData) => {
-    // Store user data in localStorage on successful login
-    localStorage.setItem("user", JSON.stringify(userData));
-    setUser(userData);
-  }, []);
-
-  const logout = useCallback(() => {
-    // Remove user data from localStorage on logout
-    localStorage.removeItem("user");
+  const login = useCallback(async data => { setUser(data?.user || data); }, []);
+  const logout = useCallback(async () => {
+    const response = await fetch('/api/account/logout', { method: 'POST' });
+    if (!response.ok) { window.alert('Could not sign out. Please retry.'); return; }
     setUser(null);
-    // Optionally, redirect to login page or home page
+    localStorage.removeItem('user');
+    window.dispatchEvent(new CustomEvent('savedRecipesCleared'));
   }, []);
-
-  const value = {
-    user,
-    isAuthenticated: !!user,
-    loading,
-    login,
-    logout,
-    setUser, // Allows updating user data if needed later
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
-};
+  return <AuthContext.Provider value={{ user, loading, login, logout, setUser, isAuthenticated: !!user }}>{children}</AuthContext.Provider>;
+}
+export function useAuth() { return useContext(AuthContext); }
