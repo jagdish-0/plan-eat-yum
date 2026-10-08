@@ -58,6 +58,11 @@ export class UserService {
   async writeWorkspace(userId: string, section: string, value: unknown) {
     this.checkSection(section);
     if (!value || typeof value !== 'object' || JSON.stringify(value).length > 250000) throw new BadRequestException('Invalid or oversized data');
+    const data = value as Record<string, any>;
+    const listKey = section === 'expenses' ? 'records' : section === 'generated' ? 'recipes' : 'items';
+    if (section === 'plan') {
+      if (!data.entries || typeof data.entries !== 'object' || Array.isArray(data.entries) || (data.goal !== null && (!Number.isFinite(data.goal) || data.goal <= 0))) throw new BadRequestException('Invalid meal plan');
+    } else if (!Array.isArray(data[listKey]) || data[listKey].some(item => !item || typeof item !== 'object' || Array.isArray(item))) throw new BadRequestException('Invalid workspace data');
     await this.userModel.updateOne({ _id: userId }, { $set: { [`workspace.${section}`]: value } });
     return { saved: true };
   }

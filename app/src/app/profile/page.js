@@ -1,43 +1,10 @@
-import React from "react";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-import ProfilePage from "@/components/pages/profile";
-
-async function getUserData(token) {
-  try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/users/profile`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch user data");
-    }
-
-    return response.json();
-  } catch (error) {
-    console.error("Error fetching user data:", error);
-    return null;
-  }
-}
-
-export default async function Profile() {
-  const cookieStore = cookies();
-  const token = cookieStore.get("token")?.value;
-
-  if (!token) {
-    redirect("/login");
-  }
-
-  const userData = await getUserData(token);
-
-  if (!userData) {
-    redirect("/login");
-  }
-
-  return <ProfilePage userData={userData} />;
+'use client';
+import Link from 'next/link';
+import { useAuth } from '@/context/AuthContext';
+import s from '@/components/cook/tools.module.css';
+export default function Profile() {
+  const { user, loading, logout } = useAuth();
+  if (loading) return <main className={s.page}>Loading account…</main>;
+  if (!user) return <main className={s.page}><h1>Your account</h1><p>Sign in to sync your kitchen and expenses.</p><button onClick={() => window.dispatchEvent(new Event('openLoginModal'))}>Sign in</button></main>;
+  return <main className={s.page}><h1>Your account</h1><section className={s.panel}><h2>{user.username}</h2><p>{user.email || 'No email supplied'}</p><div className={s.row}><Link href="/pantry">Pantry</Link><Link href="/liked">Saved recipes</Link><Link href="/ExpenseSplitter">Expense history</Link><Link href="/mealplan">Meal calendar</Link><button onClick={logout}>Sign out</button></div></section></main>;
 }

@@ -9,7 +9,7 @@ const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', curre
 function download(text, type, name) { const url = URL.createObjectURL(new Blob([text], { type })); const link = document.createElement('a'); link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
 
 export default function ExpenseLedger() {
-  const { data, save, ready, status } = useKitchenStore('expenses', EMPTY);
+  const { data, save, ready, status, reload } = useKitchenStore('expenses', EMPTY);
   const [title, setTitle] = useState(''); const [date, setDate] = useState(today);
   const [members, setMembers] = useState(''); const [payments, setPayments] = useState([{ name: '', amount: '' }]);
   const [error, setError] = useState(''); const [repay, setRepay] = useState({ from: '', to: '', amount: '' });
@@ -34,7 +34,7 @@ export default function ExpenseLedger() {
       save({ records: [...rows, { id: crypto.randomUUID(), type: 'repayment', title: 'Repayment', date: today(), ...repay, amount }] }); setRepay({ from: '', to: '', amount: '' });
     } catch (err) { setError(err.message); }
   }
-  return <div className={s.page}><h1>Shared meals. Settled fairly.</h1><p className={s.muted}>Record what everyone paid, split the cost equally, and track repayments.</p><p role="status" className={s.muted}>{status}</p>
+  return <div className={s.page}><h1>Shared meals. Settled fairly.</h1><p className={s.muted}>Record what everyone paid, split the cost equally, and track repayments.</p><p role="status" className={s.muted}>{status}</p>{!ready && <button type="button" onClick={reload}>Retry loading saved data</button>}
     <div className={s.row + ' ' + s.noPrint}><button disabled={!ready} onClick={() => download(expenseCsv(rows), 'text/csv;charset=utf-8', 'feasto-expenses.csv')}>Download CSV</button><button onClick={() => window.print()}>Print / Save as PDF</button><button disabled={!ready} className={s.secondary} onClick={() => save(data)}>Save again</button></div>
     <div className={s.cards}><div className={s.summary}>Total expenses<strong>{money(spent)}</strong></div><div className={s.summary}>Remaining to settle<strong>{money(Object.values(net).filter(value => value > 0).reduce((a, b) => a + b, 0))}</strong></div><div className={s.summary}>Recorded expenses<strong>{rows.filter(row => row.type === 'expense' && !row.void).length}</strong></div></div>
     {error && <p role="alert" className={s.error}>{error}</p>}

@@ -1,0 +1,134 @@
+{
+  "name": "Simple Steamed Rice",
+  "description": "A beginner-friendly method to cook fluffy steamed rice using just rice, water, and salt.",
+  "prepMinutes": 5,
+  "cookMinutes": 20,
+  "difficulty": "Easy",
+  "equipment": [
+    "Saucepan with lid",
+    "Measuring cup",
+    "Fork"
+  ],
+  "tips": [
+    "Rinse the rice thoroughly until the water runs clear to remove excess starch.",
+    "Do not lift the lid while the rice is simmering and resting to ensure it steams properly."
+  ],
+  "servings": 2,
+  "ingredients": [
+    {
+      "name": "rice",
+      "measure": "150 g",
+      "estimatedGrams": 150
+    },
+    {
+      "name": "water",
+      "measure": "300 ml",
+      "estimatedGrams": 300
+    },
+    {
+      "name": "salt",
+      "measure": "2 g",
+      "estimatedGrams": 2
+    }
+  ],
+  "steps": [
+    "Measure 150 g of rice and rinse it under cold water in a fine-mesh strainer until the water runs clear.",
+    "In a saucepan, combine the rinsed rice, 300 ml of water, and 2 g of salt.",
+    "Place the saucepan over medium-high heat and bring the water to a rolling boil, which takes about 5 minutes.",
+    "Once boiling, reduce the heat to low, cover the saucepan tightly with a lid, and let it simmer undisturbed for 12 minutes.",
+    "Turn off the heat and let the rice rest covered for 5 minutes to finish steaming.",
+    "Remove the lid and gently fluff the rice with a fork before serving."
+  ],
+  "instructions": "Measure 150 g of rice and rinse it under cold water in a fine-mesh strainer until the water runs clear.\nIn a saucepan, combine the rinsed rice, 300 ml of water, and 2 g of salt.\nPlace the saucepan over medium-high heat and bring the water to a rolling boil, which takes about 5 minutes.\nOnce boiling, reduce the heat to low, cover the saucepan tightly with a lid, and let it simmer undisturbed for 12 minutes.\nTurn off the heat and let the rice rest covered for 5 minutes to finish steaming.\nRemove the lid and gently fluff the rice with a fork before serving.",
+  "source": "AI generated",
+  "area": "Indian inspired",
+  "category": "Homemade",
+  "caloriesPerServing": 277.5,
+  "used": [
+    {
+      "name": "rice",
+      "measure": "150 g",
+      "estimatedGrams": 150
+    },
+    {
+      "name": "water",
+      "measure": "300 ml",
+      "estimatedGrams": 300
+    },
+    {
+      "name": "salt",
+      "measure": "2 g",
+      "estimatedGrams": 2
+    }
+  ],
+  "missing": [],
+  "uncertain": [],
+  "quantitiesVerified": true,
+  "allIngredientsPresent": true,
+  "nutrition": {
+    "source": "USDA FoodData Central",
+    "status": "estimated",
+    "matched": 3,
+    "count": 3,
+    "items": [
+      {
+        "name": "rice",
+        "measure": "150 g",
+        "grams": 150,
+        "estimatedWeight": false,
+        "fdcId": 2512381,
+        "description": "Rice, white, long grain, unenriched, raw",
+        "nutrients": {
+          "kcal": 555,
+          "protein": 10.56,
+          "carbs": 120.45,
+          "fat": 1.545
+        }
+      },
+      {
+        "name": "water",
+        "measure": "300 ml",
+        "grams": 300,
+        "estimatedWeight": true,
+        "fdcId": 173647,
+        "description": "Beverages, water, tap, drinking",
+        "nutrients": {
+          "kcal": 0,
+          "protein": 0,
+          "carbs": 0,
+          "fat": 0
+        }
+      },
+      {
+        "name": "salt",
+        "measure": "2 g",
+        "grams": 2,
+        "estimatedWeight": false,
+        "fdcId": 173468,
+        "description": "Salt, table",
+        "nutrients": {
+          "kcal": 0,
+          "protein": 0,
+          "carbs": 0,
+          "fat": 0
+        }
+      }
+    ],
+    "totals": {
+      "kcal": 555,
+      "protein": 10.6,
+      "carbs": 120.5,
+      "fat": 1.5
+    },
+    "perServing": {
+      "kcal": 277.5,
+      "protein": 5.3,
+      "carbs": 60.3,
+      "fat": 0.8
+    },
+    "knownCalories": 555,
+    "note": "Estimated from matched USDA foods and ingredient weights. Check raw/cooked matches below. Volume and count weights may be AI estimates; cooking yield and oil absorption vary."
+  },
+  "id": "ai-e490353a-87fd-4642-bb25-37495b6abf59",
+  "createdAt": "2026-10-07T17:37:04.351Z"
+}

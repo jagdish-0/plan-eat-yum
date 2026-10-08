@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict');
+const fs=require('fs');
+const {randomBytes}=require('node:crypto');
+require('dotenv').config();
+const mongoose=require('mongoose');
+const username='demo_'+randomBytes(5).toString('hex'),password=randomBytes(20).toString('hex');
+const origin=process.env.TEST_ORIGIN || 'http://127.0.0.1:3000';
+(async()=>{try{
+ const signup=await fetch(origin+'/api/account/signup',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify({username,password})});
+ assert.equal(signup.status,201,await signup.clone().text());
+ const ownerId=(await signup.json()).user.id;
+ const initial=await fetch(origin+'/api/account/me/workspace/generated',{headers:{cookie:signup.headers.get('set-cookie').split(';')[0]}});
+ assert.equal(initial.status,200);console.log('Initial library bytes:',(await initial.text()).length);
+ const cookie=signup.headers.get('set-cookie').split(';')[0];
+ const response=await fetch(origin+'/api/generate',{method:'POST',headers:{origin,cookie,'Content-Type':'application/json'},body:JSON.stringify({pantry:[],request:'Simple steamed rice for beginners using just rice water and salt.',servings:2,strict:false}),signal:AbortSignal.timeout(90000)});
+ const data=await response.json();
+ assert.equal(response.status,200,JSON.stringify(data));
+ assert.ok(data.recipe.steps.length);assert.equal(data.recipe.servings,2);assert.ok(data.recipe.nutrition);
+ const value={recipes:[data.recipe]};
+ const saved=await fetch(origin+'/api/account/me/workspace/generated',{method:'PUT',headers:{origin,cookie,'Content-Type':'application/json'},body:JSON.stringify({ownerId,value})});assert.equal(saved.status,200);
+ const restored=await fetch(origin+'/api/account/me/workspace/generated',{headers:{cookie}});assert.deepEqual(await restored.json(),value);console.log('PASS generated recipe saved and restored');
+ console.log(JSON.stringify({name:data.recipe.name,steps:data.recipe.steps.length,ingredients:data.recipe.ingredients.length,nutrition:data.recipe.nutrition.status,calories:data.recipe.caloriesPerServing,matches:data.recipe.nutrition.items.map(i=>({name:i.name,match:i.description,reason:i.reason}))}));
+}finally{await mongoose.connect(process.env.MONGODB_URI||'mongodb://localhost:27018/peydb');await mongoose.connection.collection('users').deleteOne({username});await mongoose.disconnect();}})().catch(e=>{console.error(e.message);process.exitCode=1;});
