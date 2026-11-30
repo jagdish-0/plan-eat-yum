@@ -77,7 +77,8 @@ export class UserService {
     email?: string;
     savedRecipes?: string[];
   }> {
-    if (typeof username !== 'string' || !/^[a-zA-Z0-9_]{3,20}$/.test(username) || typeof password !== 'string' || password.length < 8 || password.length > 128 || (email && (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))) throw new BadRequestException('Use a valid username, email and a password of 8–128 characters.');
+    const validPassword = typeof password === 'string' && password.length >= 10 && password.length <= 128 && /[A-Za-z]/.test(password) && /\d/.test(password);
+    if (typeof username !== 'string' || !/^[a-zA-Z0-9_]{3,20}$/.test(username) || !validPassword || (email && (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))) throw new BadRequestException('Use a valid username, email, and a password of at least 10 characters with letters and numbers.');
     email = email?.trim().toLowerCase();
     const existingUser = await this.userModel.findOne({ username }).exec();
     if (existingUser) {
