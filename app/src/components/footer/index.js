@@ -16,10 +16,8 @@ export default function Footer() {
               />
             </Link>
             <p className="text-gray-400 leading-relaxed">
-              Your ultimate destination for culinary inspiration, seamless
-              expense splitting, and connecting with talented chefs. Dive into a
-              world of flavors, organization, and collaboration—all in the palm
-              of your hand.
+              Your destination for culinary inspiration, meal organization, and
+              shared expense splitting—all in the palm of your hand.
             </p>
             <div className="flex space-x-4">
               <a
@@ -98,14 +96,6 @@ export default function Footer() {
                   className="text-gray-400 hover:text-white transition-colors"
                 >
                   Recipe
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/chef"
-                  className="text-gray-400 hover:text-white transition-colors"
-                >
-                  Chef
                 </Link>
               </li>
               <li>
