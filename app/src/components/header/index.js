@@ -32,7 +32,6 @@ const navLinks = [
   { name: "Home", href: "/" },
   { name: "My Kitchen", href: "/pantry" },
   { name: "Recipes", href: "/cook" },
-  { name: "Chef", href: "/chef" },
   { name: "Grocery", href: "/grocery" },
   { name: "Expense Splitter", href: "/ExpenseSplitter" },
 ];
@@ -64,7 +63,6 @@ const Header = () => {
       "/",
       "/about",
       "/recipe",
-      "/chef",
       "/grocery",
       "/ExpenseSplitter",
       "/search",
