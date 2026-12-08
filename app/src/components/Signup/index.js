@@ -53,7 +53,7 @@ const SignupScreen = ({ onClose, onSwitchToLogin, onLoginSuccess }) => {
       { name: "minLength", value: 3 },
       { name: "maxLength", value: 20 },
     ],
-    email: [{ name: "required" }, { name: "email" }],
+    email: [{ name: "required" }, { name: "email" }, { name: "maxLength", value: 254 }],
     password: [{ name: "required" }, { name: "password" }],
     confirmPassword: [
       { name: "required" },

@@ -1,11 +1,22 @@
-import { Body, Controller, Delete, Get, Headers, Param, Post, Put, Res, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Headers, Param, Post, Put, Res, UnauthorizedException } from '@nestjs/common';
 import { Response } from 'express';
+import { validate } from 'class-validator';
 import { UserService } from './user.service';
-import { CreateUserDto } from './createuser.dto';
+import { CreateUserDto, LoginUserDto } from './createuser.dto';
 
 @Controller('users')
 export class UserController {
   constructor(private readonly userService: UserService) {}
+  private async validateDto<T extends object>(Dto: new () => T, input: unknown): Promise<T> {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw new BadRequestException('Invalid request data');
+    }
+    const dto = Object.assign(new Dto(), input);
+    if ((await validate(dto, { whitelist: true, forbidNonWhitelisted: true })).length) {
+      throw new BadRequestException('Invalid request data');
+    }
+    return dto;
+  }
   private user(headers: Record<string, any>) { return this.userService.authenticate(headers.cookie || ''); }
   private cookie(response: Response, token: string, clear = false) {
     response.cookie('feasto_session', token, {
@@ -18,13 +29,15 @@ export class UserController {
   }
   @Post('signup')
   async signup(@Body() dto: CreateUserDto, @Res({ passthrough: true }) response: Response) {
-    const user = await this.userService.createUser(dto.username, dto.password, dto.email);
+    const input = await this.validateDto(CreateUserDto, dto);
+    const user = await this.userService.createUser(input.username, input.password, input.email);
     this.cookie(response, await this.userService.session(user.id));
     return { user };
   }
   @Post('login')
-  async login(@Body() dto: { username: string; password: string }, @Res({ passthrough: true }) response: Response) {
-    const user = await this.userService.validateUser(dto.username, dto.password);
+  async login(@Body() dto: LoginUserDto, @Res({ passthrough: true }) response: Response) {
+    const input = await this.validateDto(LoginUserDto, dto);
+    const user = await this.userService.validateUser(input.username, input.password);
     this.cookie(response, await this.userService.session(user.id));
     return { user };
   }
@@ -41,7 +54,7 @@ export class UserController {
   @Put('me/workspace/:section')
   async saveWorkspace(@Headers() headers: Record<string, any>, @Param('section') section: string, @Body() body: { value: unknown; ownerId: string }) {
     const id = await this.user(headers);
-    if (body.ownerId !== id) throw new UnauthorizedException('Account changed. Refresh before saving.');
+    if (!body || typeof body !== 'object' || body.ownerId !== id) throw new UnauthorizedException('Account changed. Refresh before saving.');
     return this.userService.writeWorkspace(id, section, body.value);
   }
   @Get('me/saved-recipes')

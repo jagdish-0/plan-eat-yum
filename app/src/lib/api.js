@@ -3,6 +3,12 @@ const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ||
   "http://localhost:5000";
 
+export function notifySessionExpired() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("feasto:session-expired"));
+  }
+}
+
 // TheMealDB vegetarian-friendly categories
 const VEG_CATEGORIES = new Set([
   "Vegetarian",
@@ -236,6 +242,7 @@ export async function getSavedRecipesForCurrentUser(user) {
   });
 
   if (response.status === 401 || response.status === 404) {
+    if (response.status === 401) notifySessionExpired();
     return [];
   }
 
@@ -264,6 +271,7 @@ export async function toggleSavedRecipe(user, mealId, shouldSave) {
   );
 
   if (response.status === 401) {
+    notifySessionExpired();
     throw new Error("Please log in to save recipes.");
   }
 

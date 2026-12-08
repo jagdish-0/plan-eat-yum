@@ -11,7 +11,7 @@ import {
 } from "@/lib/api";
 
 const LikedRecipes = () => {
-  const { user, isAuthenticated } = useAuth();
+  const { user, loading: authLoading, isAuthenticated } = useAuth();
   const { addToast } = useToast();
   const [likedIds, setLikedIds] = useState([]);
   const [likedRecipes, setLikedRecipes] = useState([]);
@@ -106,6 +106,30 @@ const LikedRecipes = () => {
       addToast(error?.message || "Could not update saved recipes.", "error");
     }
   };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center text-gray-600">
+        Checking your account...
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center text-center p-6">
+        <h1 className="text-3xl font-bold text-gray-800 mb-2">Your saved recipes</h1>
+        <p className="text-gray-600 mb-6">Sign in to see recipes saved to your account.</p>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent("openLoginModal"))}
+          className="px-6 py-3 rounded-full bg-purple-600 text-white font-semibold hover:bg-purple-700"
+        >
+          Sign in
+        </button>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

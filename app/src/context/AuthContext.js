@@ -9,6 +9,11 @@ export function AuthProvider({ children }) {
     fetch('/api/account/profile', { signal: controller.signal }).then(async response => response.ok ? response.json() : null).then(setUser).catch(() => {}).finally(() => setLoading(false));
     return () => controller.abort();
   }, []);
+  useEffect(() => {
+    const expireSession = () => setUser(null);
+    window.addEventListener('feasto:session-expired', expireSession);
+    return () => window.removeEventListener('feasto:session-expired', expireSession);
+  }, []);
   const login = useCallback(async data => { setUser(data?.user || data); }, []);
   const logout = useCallback(async () => {
     const response = await fetch('/api/account/logout', { method: 'POST' });

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { parsePantry } from '@/lib/pantry.mjs';
+import { notifySessionExpired } from '@/lib/api';
 
 export default function useKitchenStore(section, initial) {
   const { user, loading } = useAuth();
@@ -27,7 +28,10 @@ export default function useKitchenStore(section, initial) {
         let value;
         if (user) {
           const response = await fetch(`/api/account/me/workspace/${section}`);
-          if (!response.ok) throw new Error(response.status === 401 ? 'Your session expired. Sign in again to load your saved data.' : 'Could not load account data. Check the backend and retry.');
+          if (!response.ok) {
+            if (response.status === 401) notifySessionExpired();
+            throw new Error(response.status === 401 ? 'Your session expired. Sign in again to load your saved data.' : 'Could not load account data. Check the backend and retry.');
+          }
           const text = await response.text();
           value = text.trim() ? JSON.parse(text) : null;
         } else {
@@ -70,7 +74,10 @@ export default function useKitchenStore(section, initial) {
       queue.current = queue.current.catch(() => {}).then(async () => {
         if (active.current !== scope) return;
         const response = await fetch(`/api/account/me/workspace/${section}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: next, ownerId: scope }) });
-        if (!response.ok) throw new Error(response.status === 401 ? 'Your session expired. Sign in again, then use Save again.' : 'Account save failed. Use Save again to retry.');
+        if (!response.ok) {
+          if (response.status === 401) notifySessionExpired();
+          throw new Error(response.status === 401 ? 'Your session expired. Sign in again, then use Save again.' : 'Account save failed. Use Save again to retry.');
+        }
         try { if (localStorage.getItem(key) === serialized) localStorage.removeItem(`${key}.pending`); } catch {}
         if (active.current === scope && revision.current === savedRevision) setStatus('Saved to your account');
       }).catch(error => { if (active.current === scope && revision.current === savedRevision) setStatus(`${error.message} ${backedUp ? 'A copy remains on this device.' : 'Changes are not saved; keep this page open.'}`); });

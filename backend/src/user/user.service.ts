@@ -10,6 +10,16 @@ import { Model } from 'mongoose';
 import { User } from './interface/user.interface';
 import { hashPassword, checkPassword, tokenHash, newToken } from './security';
 
+type DuplicateKeyError = {
+  code: 11000;
+  keyPattern?: Record<string, unknown>;
+  keyValue?: Record<string, unknown>;
+};
+
+function isDuplicateKeyError(error: unknown): error is DuplicateKeyError {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
+}
+
 @Injectable()
 export class UserService {
   constructor(@InjectModel('User') private readonly userModel: Model<User>) {}
@@ -77,8 +87,8 @@ export class UserService {
     email?: string;
     savedRecipes?: string[];
   }> {
-    const validPassword = typeof password === 'string' && password.length >= 10 && password.length <= 128 && /[A-Za-z]/.test(password) && /\d/.test(password);
-    if (typeof username !== 'string' || !/^[a-zA-Z0-9_]{3,20}$/.test(username) || !validPassword || (email && (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))) throw new BadRequestException('Use a valid username, email, and a password of at least 10 characters with letters and numbers.');
+    const validPassword = typeof password === 'string' && /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*#?&]{10,128}$/.test(password);
+    if (typeof username !== 'string' || !/^[a-zA-Z0-9_]{3,20}$/.test(username) || !validPassword || (email && (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))) throw new BadRequestException('Use a valid username, email, and a password of at least 10 characters with letters and numbers.');
     email = email?.trim().toLowerCase();
     const existingUser = await this.userModel.findOne({ username }).exec();
     if (existingUser) {
@@ -93,7 +103,14 @@ export class UserService {
     }
 
     const newUser = new this.userModel({ username, ...(email ? { email } : {}), password: await hashPassword(password) });
-    const savedUser = await newUser.save();
+    let savedUser;
+    try {
+      savedUser = await newUser.save();
+    } catch (error) {
+      if (!isDuplicateKeyError(error)) throw error;
+      const field = Object.keys(error.keyPattern || error.keyValue || {})[0];
+      throw new ConflictException(field === 'email' ? 'Email is already registered' : 'Username is already registered');
+    }
     return {
       id: (savedUser as any)._id?.toString?.() || '',
       username: savedUser.username,
