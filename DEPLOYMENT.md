@@ -39,16 +39,18 @@ mongodb+srv://feasto_user:YOUR_DATABASE_PASSWORD@cluster0.example.mongodb.net/pe
 3. Choose the `dev` branch for the first deployment.
 4. Add these environment variables:
    - `BACKEND_URL`: the public Render backend URL
+   - `NEXT_PUBLIC_API_BASE_URL`: the same public Render backend URL; the browser uses this for recipe API requests
    - `FRONTEND_ORIGIN`: the Vercel production URL after it is assigned
-   - `AI_API_URL`, `AI_API_KEY`, `AI_MODEL`: optional; these enable generated recipes
+   - `AI_API_URL`, `AI_API_KEY`, `AI_MODEL`: set all three in Vercel to enable AI recipe generation; without them, AI generation remains unavailable
    - `USDA_API_KEY`: optional; this improves nutrition matching
-5. Redeploy after adding variables and copy the Vercel public URL.
+5. Redeploy after adding variables and copy the Vercel public URL. `NEXT_PUBLIC_API_BASE_URL` is embedded during the build, so redeploy after changing it.
 
 ## 4. Complete the connection
 
 1. In Render, set `FRONTEND_ORIGIN` to the exact Vercel URL and redeploy the backend.
 2. In Vercel, set `FRONTEND_ORIGIN` to the same exact Vercel URL and redeploy the frontend.
-3. Open the Vercel URL using mobile data or another public network. Create an account, sign out, and sign back in to confirm account data persists.
+3. Check `https://<your-render-service>.onrender.com/health` returns `{"status":"ok"}` and `https://<your-render-service>.onrender.com/recipes/categories` returns JSON.
+4. Open the Vercel URL using mobile data or another public network. Create an account, sign out, and sign back in to confirm account data persists.
 
 ## Authentication protections included
 
