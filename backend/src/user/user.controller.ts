@@ -8,7 +8,13 @@ export class UserController {
   constructor(private readonly userService: UserService) {}
   private user(headers: Record<string, any>) { return this.userService.authenticate(headers.cookie || ''); }
   private cookie(response: Response, token: string, clear = false) {
-    response.cookie('feasto_session', token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: clear ? 0 : 7 * 86400000 });
+    response.cookie('feasto_session', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: clear ? 0 : 7 * 86400000,
+    });
   }
   @Post('signup')
   async signup(@Body() dto: CreateUserDto, @Res({ passthrough: true }) response: Response) {

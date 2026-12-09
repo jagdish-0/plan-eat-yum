@@ -23,9 +23,9 @@ const validationRules = {
     message: `Must be no more than ${max} characters`,
   }),
   password: () => (value) => ({
-    isValid: /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*#?&]{8,}$/.test(value),
+    isValid: /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*#?&]{10,}$/.test(value),
     message:
-      "Password must be at least 8 characters and include both letters and numbers",
+      "Password must be at least 10 characters and include both letters and numbers",
   }),
   username: () => (value) => ({
     isValid: /^[a-zA-Z0-9_]{3,20}$/.test(value),
